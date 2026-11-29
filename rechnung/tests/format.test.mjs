@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  addDays, formatDate, formatHours, formatMoney, isValidDate, moneyInput,
-  parseHours, parseMoney, parseNum, todayISO,
+  addDays, daysText, formatDate, formatHours, formatIban, formatMoney, isValidDate, isValidIban, moneyInput,
+  parseHours, parseMoney, parseNum, roundHours, todayISO,
 } from '../js/format.js'
 
 describe('parseNum', () => {
@@ -29,6 +29,17 @@ describe('parseHours', () => {
     assert.equal(parseHours('1:30'), 1.5)
     assert.equal(parseHours('0:45'), 0.75)
     assert.equal(parseHours('8'), 8)
+  })
+  it('rundet auf zwei Nachkommastellen, damit Tabelle und Summe zusammenpassen', () => {
+    assert.equal(parseHours('1:20'), 1.33)
+    assert.equal(parseHours('0:10'), 0.17)
+    assert.equal(parseHours('0,333'), 0.33)
+    assert.equal(roundHours(1 / 3), 0.33)
+  })
+  it('liest einen einzelnen Punkt immer als Komma (Stunden haben keine Tausender)', () => {
+    assert.equal(parseHours('1.250'), 1.25)
+    assert.equal(parseHours('1.5'), 1.5)
+    assert.equal(parseHours('.5'), 0.5)
   })
   it('lehnt negative Werte und ungültige Minuten ab', () => {
     assert.equal(parseHours('-1'), null)
@@ -93,5 +104,33 @@ describe('Datum', () => {
     assert.equal(isValidDate('2026-02-30'), false)
     assert.equal(isValidDate('29.11.2026'), false)
     assert.equal(isValidDate(''), false)
+  })
+})
+
+describe('IBAN', () => {
+  it('erkennt gültige IBANs mit und ohne Leerzeichen', () => {
+    assert.equal(isValidIban('DE89 3704 0044 0532 0130 00'), true)
+    assert.equal(isValidIban('de89370400440532013000'), true)
+    assert.equal(isValidIban('AT61 1904 3002 3457 3201'), true)
+  })
+  it('erkennt Tippfehler über die Prüfsumme', () => {
+    assert.equal(isValidIban('DE89 3704 0044 0532 0130 01'), false)
+    assert.equal(isValidIban('DE98 3704 0044 0532 0130 00'), false)
+  })
+  it('erkennt falsche Länge und Unsinn', () => {
+    assert.equal(isValidIban('DE89 3704 0044 0532 0130'), false)
+    assert.equal(isValidIban('12345'), false)
+    assert.equal(isValidIban(''), false)
+  })
+  it('formatiert in Vierergruppen', () => {
+    assert.equal(formatIban('de89370400440532013000'), 'DE89 3704 0044 0532 0130 00')
+    assert.equal(formatIban(' DE89 3704 0044 0532 0130 00 '), 'DE89 3704 0044 0532 0130 00')
+  })
+})
+
+describe('daysText', () => {
+  it('unterscheidet Einzahl und Mehrzahl', () => {
+    assert.equal(daysText(1), '1 Tag')
+    assert.equal(daysText(14), '14 Tage')
   })
 })

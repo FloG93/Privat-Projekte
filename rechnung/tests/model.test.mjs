@@ -94,6 +94,15 @@ describe('validateDraft', () => {
     const errors = validateDraft({ ...goodDraft(), items: [] }, readyState())
     assert.ok(errors.some((e) => e.includes('mindestens eine Position')))
   })
+  it('weist eine IBAN mit falscher Prüfsumme ab, eine leere nicht', () => {
+    const state = readyState()
+    state.sender.iban = 'DE89 3704 0044 0532 0130 01'
+    assert.ok(validateDraft(goodDraft(), state).some((e) => e.includes('IBAN')))
+    state.sender.iban = 'DE89 3704 0044 0532 0130 00'
+    assert.deepEqual(validateDraft(goodDraft(), state), [])
+    state.sender.iban = ''
+    assert.deepEqual(validateDraft(goodDraft(), state), [])
+  })
   it('prüft Daten und Zeitraum', () => {
     const base = goodDraft()
     assert.ok(validateDraft({ ...base, date: '2026-02-30' }, readyState()).length > 0)
@@ -119,6 +128,11 @@ describe('buildInvoice', () => {
     customerOf(state).name = 'Andere Firma'
     assert.equal(invoice.sender.name, 'Max Muster')
     assert.equal(invoice.customer.name, 'Beispiel GmbH')
+  })
+  it('rundet Stunden auf zwei Stellen, damit die Tabelle nachrechenbar bleibt', () => {
+    const invoice = buildInvoice({ ...goodDraft(), items: [{ text: 'A', hours: 4 / 3, rateCents: 6500 }] }, readyState())
+    assert.equal(invoice.items[0]?.hours, 1.33)
+    assert.equal(invoice.totalCents, 8645)
   })
   it('nimmt das Zahlungsziel des Kunden, sonst das Standard-Ziel', () => {
     const state = readyState()

@@ -10,12 +10,15 @@
  */
 
 import { lineCents, totalCents } from './calc.js'
-import { addDays, formatDate, formatHours, formatMoney } from './format.js'
+import { addDays, daysText, formatDate, formatHours, formatIban, formatMoney } from './format.js'
 
 /** @typedef {import('./model.js').Invoice} Invoice */
 
 // Maße in Millimetern.
 const LEFT = 25
+// Anschriftfeld bis 110 mm, Infoblock ab 118 mm (Fensterumschlag DIN 5008).
+const ADDRESS_WIDTH = 85
+const INFO_LEFT = 118
 const RIGHT = 190
 const CONTENT_BOTTOM = 262
 const FOOTER_RULE = 276
@@ -114,26 +117,88 @@ export function createInvoicePdf(invoice, JsPdf) {
     doc.setTextColor(gray)
   }
 
+  /**
+   * Kürzt Text mit „…“, bis er in der aktuellen Schrift `maxWidth` mm breit ist.
+   * @param {string} text
+   * @param {number} maxWidth
+   */
+  const truncate = (text, maxWidth) => {
+    if (doc.getTextWidth(text) <= maxWidth) return text
+    let cut = text
+    while (cut.length > 1 && doc.getTextWidth(`${cut}…`) > maxWidth) cut = cut.slice(0, -1)
+    return `${cut.trimEnd()}…`
+  }
+
+  /**
+   * Passt eine Zeile in `maxWidth` mm: erst die Schrift verkleinern (bis
+   * `minSize`), dann kürzen. Lange Namen und Adressen laufen so nie in
+   * Nachbarspalten oder über den Rand. Setzt die Schrift für den Aufruf von
+   * `doc.text` danach.
+   * @param {string} text
+   * @param {number} maxWidth
+   * @param {number} size pt
+   * @param {number} minSize pt
+   * @param {'normal' | 'bold'} [style]
+   * @param {number} [gray]
+   * @returns {string}
+   */
+  const fitLine = (text, maxWidth, size, minSize, style = 'normal', gray = INK) => {
+    let current = size
+    font(current, style, gray)
+    while (doc.getTextWidth(text) > maxWidth && current > minSize) {
+      current = Math.max(minSize, current - 0.5)
+      font(current, style, gray)
+    }
+    return truncate(text, maxWidth)
+  }
+
+  /**
+   * Bricht Text auf höchstens `maxLines` Zeilen um (in der aktuellen Schrift);
+   * was nicht passt, wird in der letzten Zeile mit „…“ gekürzt.
+   * @param {string} text
+   * @param {number} maxWidth
+   * @param {number} maxLines
+   * @returns {string[]}
+   */
+  const wrap = (text, maxWidth, maxLines) => {
+    const lines = doc.splitTextToSize(text, maxWidth)
+    if (lines.length <= maxLines) return lines
+    const kept = lines.slice(0, maxLines)
+    kept[maxLines - 1] = truncate(`${kept[maxLines - 1] ?? ''} ${lines.slice(maxLines).join(' ')}`, maxWidth)
+    return kept
+  }
+
   /** Briefkopf der ersten Seite: Name links, Kontakt rechts. */
   const drawLetterhead = () => {
     doc.setFillColor(...ACCENT)
     doc.rect(LEFT, 14, 14, 1.1, 'F')
-    font(15, 'bold')
-    doc.text(sender.name, LEFT, 24)
-    font(8.5, 'normal', MUTED)
-    const lines = [
+    const contact = [
       sender.street,
-      joinFilled([`${sender.zip} ${sender.city}`]),
+      `${sender.zip} ${sender.city}`.trim(),
       sender.phone === '' ? '' : `Tel. ${sender.phone}`,
       sender.email,
     ].filter((line) => line.trim() !== '')
-    lines.forEach((line, index) => doc.text(line, RIGHT, 16 + index * 3.9, { align: 'right' }))
+    let contactWidth = 0
+    contact.forEach((line, index) => {
+      const fitted = fitLine(line, 75, 8.5, 7, 'normal', MUTED)
+      contactWidth = Math.max(contactWidth, doc.getTextWidth(fitted))
+      doc.text(fitted, RIGHT, 16 + index * 3.9, { align: 'right' })
+    })
+    // Der Name bekommt den Platz links vom Kontaktblock: eine Zeile in 15 bis
+    // 12 pt, sonst zwei Zeilen in 12 pt.
+    const nameWidth = RIGHT - LEFT - contactWidth - 8
+    const single = fitLine(sender.name, nameWidth, 15, 12, 'bold')
+    if (single === sender.name) {
+      doc.text(single, LEFT, 24)
+    } else {
+      font(12, 'bold')
+      doc.text(wrap(sender.name, nameWidth, 2), LEFT, 21.5)
+    }
   }
 
   /** Kopf der Folgeseiten. */
   const drawContinuationHeader = () => {
-    font(9, 'normal', MUTED)
-    doc.text(`${sender.name} · Rechnung ${invoice.number} an ${customer.name}`, LEFT, 16)
+    doc.text(fitLine(`${sender.name} · Rechnung ${invoice.number} an ${customer.name}`, RIGHT - LEFT, 9, 7, 'normal', MUTED), LEFT, 16)
     doc.setDrawColor(RULE)
     doc.setLineWidth(0.2)
     doc.line(LEFT, 19, RIGHT, 19)
@@ -141,19 +206,23 @@ export function createInvoicePdf(invoice, JsPdf) {
 
   /** Anschriftfeld mit Absenderzeile (Fensterumschlag) und Empfänger. */
   const drawAddress = () => {
-    font(7, 'normal', MUTED)
     const returnLine = joinFilled([sender.name, sender.street, `${sender.zip} ${sender.city}`]).replace(/, /g, ' · ')
-    doc.text(returnLine, LEFT, 46)
+    doc.text(fitLine(returnLine, ADDRESS_WIDTH, 7, 5.5, 'normal', MUTED), LEFT, 46)
     doc.setDrawColor(RULE)
     doc.setLineWidth(0.2)
-    doc.line(LEFT, 47.2, LEFT + 80, 47.2)
+    doc.line(LEFT, 47.2, LEFT + ADDRESS_WIDTH, 47.2)
     font(11)
+    // Jede Angabe höchstens zwei Zeilen, zusammen höchstens sechs: Das passt
+    // ins Fenster und läuft nie in den Infoblock rechts daneben.
     const lines = [
       customer.name,
       customer.contact === '' ? '' : `z. H. ${customer.contact}`,
       customer.street,
       `${customer.zip} ${customer.city}`.trim(),
-    ].filter((line) => line.trim() !== '')
+    ]
+      .filter((line) => line.trim() !== '')
+      .flatMap((line) => wrap(line, ADDRESS_WIDTH, 2))
+      .slice(0, 6)
     lines.forEach((line, index) => doc.text(line, LEFT, 53 + index * 5))
   }
 
@@ -170,9 +239,9 @@ export function createInvoicePdf(invoice, JsPdf) {
     rows.forEach(([label, value], index) => {
       const rowY = 52 + index * 6.2
       font(8, 'normal', MUTED)
-      doc.text(label, 118, rowY)
-      font(10, 'bold')
-      doc.text(value, RIGHT, rowY, { align: 'right' })
+      doc.text(label, INFO_LEFT, rowY)
+      const valueWidth = RIGHT - INFO_LEFT - doc.getTextWidth(label) - 3
+      doc.text(fitLine(value, valueWidth, 10, 8, 'bold'), RIGHT, rowY, { align: 'right' })
     })
   }
 
@@ -279,14 +348,14 @@ export function createInvoicePdf(invoice, JsPdf) {
   /** @type {string} */
   const dueText =
     invoice.paymentDays > 0
-      ? `Bitte überweisen Sie den Rechnungsbetrag bis zum ${formatDate(dueDate(invoice))} (${invoice.paymentDays} Tage)${hasBank ? ' auf folgendes Konto' : ''}.`
+      ? `Bitte überweisen Sie den Rechnungsbetrag bis zum ${formatDate(dueDate(invoice))} (${daysText(invoice.paymentDays)})${hasBank ? ' auf folgendes Konto' : ''}.`
       : `Der Rechnungsbetrag ist sofort ohne Abzug fällig${hasBank ? '. Bitte überweisen Sie auf folgendes Konto' : ''}.`
   const dueLines = doc.splitTextToSize(dueText, RIGHT - LEFT)
   /** @type {[string, string][]} */
   const bankRows = hasBank
     ? [
         ['Kontoinhaber', sender.name],
-        ['IBAN', sender.iban],
+        ['IBAN', formatIban(sender.iban)],
         ...(sender.bic.trim() === '' ? [] : /** @type {[string, string][]} */ ([['BIC', sender.bic]])),
         ...(sender.bank.trim() === '' ? [] : /** @type {[string, string][]} */ ([['Bank', sender.bank]])),
         ['Verwendungszweck', `Rechnung ${invoice.number}`],
@@ -300,8 +369,7 @@ export function createInvoicePdf(invoice, JsPdf) {
   bankRows.forEach(([label, value]) => {
     font(9, 'normal', MUTED)
     doc.text(label, LEFT, y)
-    font(10, label === 'IBAN' ? 'bold' : 'normal')
-    doc.text(value, LEFT + 36, y)
+    doc.text(fitLine(value, RIGHT - LEFT - 36, 10, 8, label === 'IBAN' ? 'bold' : 'normal'), LEFT + 36, y)
     y += 5
   })
   if (sender.closing.trim() !== '') {
@@ -318,23 +386,28 @@ export function createInvoicePdf(invoice, JsPdf) {
     doc.setDrawColor(RULE)
     doc.setLineWidth(0.2)
     doc.line(LEFT, FOOTER_RULE, RIGHT, FOOTER_RULE)
-    font(8, 'normal', MUTED)
     const columns = [
       [sender.name, sender.street, `${sender.zip} ${sender.city}`.trim()],
       [sender.phone === '' ? '' : `Tel. ${sender.phone}`, sender.email],
       [
         sender.taxNumber === '' ? '' : `Steuernr. ${sender.taxNumber}`,
-        sender.iban === '' ? '' : `IBAN ${sender.iban}`,
+        sender.iban === '' ? '' : `IBAN ${formatIban(sender.iban)}`,
         sender.bic === '' ? '' : `BIC ${sender.bic}`,
       ],
     ]
-    const xs = [LEFT, 78, 128]
+    // Linke Kante und Breite jeder Spalte; zu lange Zeilen werden kleiner oder gekürzt.
+    /** @type {[number, number][]} */
+    const slots = [[LEFT, 51], [78, 48], [128, 62]]
     columns.forEach((lines, column) => {
+      const [x, width] = slots[column] ?? [LEFT, 50]
       lines
         .filter((line) => line.trim() !== '')
-        .forEach((line, row) => doc.text(line, xs[column] ?? LEFT, FOOTER_RULE + 4.2 + row * 3.6))
+        .forEach((line, row) => doc.text(fitLine(line, width, 8, 6.5, 'normal', MUTED), x, FOOTER_RULE + 4.2 + row * 3.6))
     })
-    if (pages > 1) doc.text(`Seite ${page} von ${pages}`, RIGHT, FOOTER_RULE - 2.2, { align: 'right' })
+    if (pages > 1) {
+      font(8, 'normal', MUTED)
+      doc.text(`Seite ${page} von ${pages}`, RIGHT, FOOTER_RULE - 2.2, { align: 'right' })
+    }
   }
 
   return doc

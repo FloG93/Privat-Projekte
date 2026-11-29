@@ -3,7 +3,7 @@
  * Zahlungseingang vermerken, Umsatz je Jahr.
  */
 
-import { formatDate, formatMoney, todayISO } from '../format.js'
+import { formatDate, formatMoney, isValidDate, todayISO } from '../format.js'
 import { revenueByYear } from '../model.js'
 import { createInvoicePdf, dueDate, invoiceFileName } from '../pdf.js'
 import { el, jsPdf } from './dom.js'
@@ -20,6 +20,58 @@ function statusOf(invoice) {
   const due = dueDate(invoice)
   if (due < todayISO()) return { label: `überfällig seit ${formatDate(due)}`, kind: 'late' }
   return { label: `offen, fällig am ${formatDate(due)}`, kind: 'open' }
+}
+
+/**
+ * Kleines Formular „Bezahlt am“ mit Datum (vorbelegt: heute bzw. das
+ * gespeicherte Datum). Ersetzt beim Öffnen die Knopfleiste.
+ * @param {Ctx} ctx
+ * @param {Invoice} invoice
+ * @param {HTMLElement} actions die Knopfleiste, die solange verborgen wird
+ * @returns {HTMLElement}
+ */
+function paymentForm(ctx, invoice, actions) {
+  const input = el('input', { type: 'date', value: invoice.paidOn || todayISO() })
+  const error = el('small', { class: 'pay-error', 'aria-live': 'polite' })
+  const box = el(
+    'div',
+    { class: 'pay-form' },
+    el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Bezahlt am'), input, error),
+    el(
+      'div',
+      { class: 'row' },
+      el(
+        'button',
+        {
+          class: 'btn small primary',
+          type: 'button',
+          onclick: () => {
+            if (!isValidDate(input.value)) {
+              error.textContent = 'Bitte ein gültiges Datum wählen.'
+              return
+            }
+            invoice.paidOn = input.value
+            ctx.save()
+            ctx.refresh()
+          },
+        },
+        'Speichern',
+      ),
+      el(
+        'button',
+        {
+          class: 'btn small',
+          type: 'button',
+          onclick: () => {
+            box.remove()
+            actions.hidden = false
+          },
+        },
+        'Abbrechen',
+      ),
+    ),
+  )
+  return box
 }
 
 /**
@@ -65,69 +117,78 @@ export function renderInvoices(ctx) {
   const list = el('ul', { class: 'invoice-list' })
   for (const invoice of sorted) {
     const status = statusOf(invoice)
-    list.append(
+    const card = el('li', { class: 'card invoice' })
+    const actions = el('div', { class: 'invoice-actions' })
+    const openPayment = () => {
+      actions.hidden = true
+      const form = paymentForm(ctx, invoice, actions)
+      card.append(form)
+      form.querySelector('input')?.focus()
+    }
+    actions.append(
       el(
-        'li',
-        { class: 'card invoice' },
-        el(
-          'div',
-          { class: 'invoice-head' },
-          el('strong', {}, invoice.number),
-          el('span', { class: 'amount' }, formatMoney(invoice.totalCents)),
-        ),
-        el('div', { class: 'muted' }, `${invoice.customer.name} · ${formatDate(invoice.date)}`),
-        el('span', { class: `status ${status.kind}` }, status.label),
-        el(
-          'div',
-          { class: 'invoice-actions' },
-          el(
+        'button',
+        {
+          class: 'btn small',
+          type: 'button',
+          onclick: () => {
+            try {
+              createInvoicePdf(invoice, jsPdf()).save(invoiceFileName(invoice))
+            } catch (error) {
+              ctx.notify(String(error instanceof Error ? error.message : error))
+            }
+          },
+        },
+        'PDF laden',
+      ),
+      invoice.paidOn === ''
+        ? el('button', { class: 'btn small', type: 'button', onclick: openPayment }, 'Zahlung erfassen')
+        : el('button', { class: 'btn small', type: 'button', onclick: openPayment }, 'Zahlungsdatum ändern'),
+      ...(invoice.paidOn === ''
+        ? []
+        : [el(
             'button',
             {
               class: 'btn small',
               type: 'button',
               onclick: () => {
-                try {
-                  createInvoicePdf(invoice, jsPdf()).save(invoiceFileName(invoice))
-                } catch (error) {
-                  ctx.notify(String(error instanceof Error ? error.message : error))
-                }
-              },
-            },
-            'PDF laden',
-          ),
-          el(
-            'button',
-            {
-              class: 'btn small',
-              type: 'button',
-              onclick: () => {
-                invoice.paidOn = invoice.paidOn === '' ? todayISO() : ''
+                invoice.paidOn = ''
                 ctx.save()
                 ctx.refresh()
               },
             },
-            invoice.paidOn === '' ? 'Als bezahlt markieren' : 'Wieder auf offen',
-          ),
-          el(
-            'button',
-            {
-              class: 'btn small danger',
-              type: 'button',
-              onclick: () => {
-                const ok = confirm(
-                  `Rechnung ${invoice.number} wirklich löschen?\n\nRechnungsnummern müssen lückenlos fortlaufen. Wenn du die Rechnung schon verschickt hast, lösche sie nicht – schreib stattdessen eine Korrektur.`,
-                )
-                if (!ok) return
-                state.invoices = state.invoices.filter((i) => i.id !== invoice.id)
-                ctx.save()
-                ctx.refresh()
-              },
-            },
-            'Löschen',
-          ),
-        ),
+            'Wieder auf offen',
+          )]),
+      el(
+        'button',
+        {
+          class: 'btn small danger',
+          type: 'button',
+          onclick: () => {
+            const ok = confirm(
+              `Rechnung ${invoice.number} wirklich löschen?\n\nRechnungsnummern müssen lückenlos fortlaufen. Wenn du die Rechnung schon verschickt hast, lösche sie nicht – schreib stattdessen eine Korrektur.`,
+            )
+            if (!ok) return
+            state.invoices = state.invoices.filter((i) => i.id !== invoice.id)
+            ctx.save()
+            ctx.refresh()
+          },
+        },
+        'Löschen',
       ),
     )
+    card.append(
+      el(
+        'div',
+        { class: 'invoice-head' },
+        el('strong', {}, invoice.number),
+        el('span', { class: 'amount' }, formatMoney(invoice.totalCents)),
+      ),
+      el('div', { class: 'muted' }, `${invoice.customer.name} · ${formatDate(invoice.date)}`),
+      el('span', { class: `status ${status.kind}` }, status.label),
+      actions,
+    )
+    list.append(card)
   }
   root.append(list)
   return root

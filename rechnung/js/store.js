@@ -19,11 +19,14 @@ import { emptyCustomer, emptySender, emptyState } from './model.js'
 /** @typedef {import('./model.js').Customer} Customer */
 /** @typedef {import('./model.js').Invoice} Invoice */
 /** @typedef {Pick<Storage, 'getItem' | 'setItem'>} StorageLike */
+/** @typedef {Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>} DraftStorage */
 
 export const STORAGE_KEY = 'rechnung.v1'
 const BROKEN_KEY = `${STORAGE_KEY}.broken`
+/** Halb ausgefülltes Formular „Neue Rechnung“ – getrennt von den Rechnungen. */
+export const DRAFT_KEY = 'rechnung.draft.v1'
 
-/** @returns {StorageLike | null} */
+/** @returns {(StorageLike & DraftStorage) | null} */
 function defaultStorage() {
   try {
     return globalThis.localStorage ?? null
@@ -262,4 +265,78 @@ export function importJson(text) {
     throw new Error('Die Datei ist kein gültiges JSON.')
   }
   return parseState(raw)
+}
+
+/**
+ * Formular „Neue Rechnung“ als Text, so wie es getippt wurde. `…Touched` merkt,
+ * was jemand selbst geändert hat – nur das Übrige wird aus den Stammdaten
+ * vorbelegt.
+ * @typedef {object} FormDraft
+ * @property {string} customerId
+ * @property {string} number
+ * @property {boolean} numberTouched
+ * @property {string} date
+ * @property {boolean} dateTouched
+ * @property {string} serviceFrom
+ * @property {string} serviceTo
+ * @property {{ text: string, hours: string, rate: string, rateTouched: boolean }[]} items
+ */
+
+/**
+ * @param {unknown} raw
+ * @returns {FormDraft | null} null, wenn es kein brauchbarer Entwurf ist
+ */
+export function parseDraft(raw) {
+  if (!isRecord(raw) || !Array.isArray(raw['items']) || raw['items'].length === 0) return null
+  const items = raw['items'].filter(isRecord).map((item) => ({
+    text: str(item['text']),
+    hours: str(item['hours']),
+    rate: str(item['rate']),
+    rateTouched: item['rateTouched'] === true,
+  }))
+  if (items.length === 0) return null
+  return {
+    customerId: str(raw['customerId']),
+    number: str(raw['number']),
+    numberTouched: raw['numberTouched'] === true,
+    date: str(raw['date']),
+    dateTouched: raw['dateTouched'] === true,
+    serviceFrom: str(raw['serviceFrom']),
+    serviceTo: str(raw['serviceTo']),
+    items,
+  }
+}
+
+/**
+ * @param {DraftStorage | null} [storage] Standard: localStorage
+ * @returns {FormDraft | null}
+ */
+export function loadDraft(storage = defaultStorage()) {
+  try {
+    const text = storage?.getItem(DRAFT_KEY) ?? null
+    return text === null ? null : parseDraft(JSON.parse(text))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * @param {FormDraft} draft
+ * @param {DraftStorage | null} [storage] Standard: localStorage
+ */
+export function saveDraft(draft, storage = defaultStorage()) {
+  try {
+    storage?.setItem(DRAFT_KEY, JSON.stringify(draft))
+  } catch {
+    // Der Entwurf ist eine Bequemlichkeit – ohne ihn geht nichts verloren, was gespeichert war.
+  }
+}
+
+/** @param {DraftStorage | null} [storage] Standard: localStorage */
+export function clearDraft(storage = defaultStorage()) {
+  try {
+    storage?.removeItem(DRAFT_KEY)
+  } catch {
+    // siehe saveDraft
+  }
 }

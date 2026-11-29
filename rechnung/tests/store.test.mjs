@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { buildInvoice, emptyCustomer, emptyState } from '../js/model.js'
-import { STORAGE_KEY, exportJson, importJson, loadState, parseState, saveState } from '../js/store.js'
+import {
+  DRAFT_KEY, STORAGE_KEY, clearDraft, exportJson, importJson, loadDraft, loadState, parseState, saveDraft, saveState,
+} from '../js/store.js'
 
 /** Speicher im Arbeitsspeicher, wie localStorage. */
 function memoryStorage(/** @type {Record<string, string>} */ initial = {}) {
@@ -11,6 +13,7 @@ function memoryStorage(/** @type {Record<string, string>} */ initial = {}) {
     data,
     getItem: (/** @type {string} */ key) => data[key] ?? null,
     setItem: (/** @type {string} */ key, /** @type {string} */ value) => { data[key] = value },
+    removeItem: (/** @type {string} */ key) => { delete data[key] },
   }
 }
 
@@ -101,5 +104,31 @@ describe('Export und Import', () => {
     assert.equal(state.sender.name, 'Max')
     assert.equal(state.sender.paymentDays, 14)
     assert.match(state.sender.taxNote, /§ 19 UStG/)
+  })
+})
+
+describe('Entwurf der neuen Rechnung', () => {
+  /** @returns {import('../js/store.js').FormDraft} */
+  const draft = () => ({
+    customerId: 'k1', number: '2026-003', numberTouched: false, date: '2026-11-29', dateTouched: false,
+    serviceFrom: '2026-11-28', serviceTo: '', items: [{ text: 'Beratung', hours: '1,5', rate: '65,00', rateTouched: true }],
+  })
+  it('übersteht Speichern und Laden', () => {
+    const storage = memoryStorage()
+    saveDraft(draft(), storage)
+    assert.deepEqual(loadDraft(storage), draft())
+  })
+  it('liefert null ohne Entwurf, bei kaputtem Text und falscher Form', () => {
+    assert.equal(loadDraft(memoryStorage()), null)
+    assert.equal(loadDraft(memoryStorage({ [DRAFT_KEY]: '{kaputt' })), null)
+    assert.equal(loadDraft(memoryStorage({ [DRAFT_KEY]: JSON.stringify({ items: 'x' }) })), null)
+    assert.equal(loadDraft(null), null)
+  })
+  it('clearDraft entfernt den Entwurf, die Rechnungen bleiben', () => {
+    const storage = memoryStorage({ [STORAGE_KEY]: 'bleibt' })
+    saveDraft(draft(), storage)
+    clearDraft(storage)
+    assert.equal(loadDraft(storage), null)
+    assert.equal(storage.data[STORAGE_KEY], 'bleibt')
   })
 })

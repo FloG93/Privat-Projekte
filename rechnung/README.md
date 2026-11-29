@@ -15,9 +15,15 @@ PDF herunterladen. Alles läuft im Browser, nichts wird hochgeladen.
 2. **Neue Rechnung**: Kunde aus der Liste, Stunden (`1,5` oder `1:30`),
    Stundensatz (kommt vom Kunden oder aus deinen Voreinstellungen) und
    Tätigkeit (frei oder per Vorlage). **PDF erstellen** speichert die Rechnung
-   und lädt das PDF herunter. Mehrere Positionen sind möglich.
-3. **Rechnungen**: alle erstellten Rechnungen, PDF erneut laden, „bezahlt"
-   vermerken, Umsatz je Jahr.
+   und lädt das PDF herunter. Mehrere Positionen sind möglich. Ein halb
+   ausgefülltes Formular bleibt als Entwurf erhalten, auch nach dem Neuladen;
+   **Formular leeren** verwirft ihn.
+3. **Rechnungen**: alle erstellten Rechnungen, PDF erneut laden,
+   Zahlungseingang mit Datum erfassen, Umsatz je Jahr.
+
+Stunden werden auf zwei Nachkommastellen gerundet und genau so gerechnet,
+wie sie auf der Rechnung stehen: `1:20` wird zu 1,33 Std. (das Formular zeigt
+das unter dem Feld an). So lässt sich jede Zeile nachrechnen.
 
 ## Was auf der Rechnung steht
 
@@ -35,13 +41,17 @@ Seiten.
 - Eine erstellte Rechnung ist eine **Momentaufnahme**: Ändern sich später deine
   Adresse oder die Bankverbindung, bleibt das erneut geladene PDF so, wie es
   verschickt wurde.
-- Pflichtangaben (Name, Anschrift, Steuernummer) prüft die App vor dem Erstellen.
+- Pflichtangaben (Name, Anschrift, Steuernummer) prüft die App vor dem Erstellen,
+  ebenso die Prüfsumme der IBAN – ein Tippfehler landet so nicht auf der Rechnung.
+  Lange Namen und Adressen werden im PDF verkleinert, umbrochen oder gekürzt.
   Die rechtliche Richtigkeit der Rechnung bleibt deine Verantwortung.
 
 ## Daten und Sicherung
 
 Gespeichert wird bei jeder Eingabe im `localStorage` dieses Browsers
-(Schlüssel `rechnung.v1`). Geht der Browserspeicher verloren (Cache leeren,
+(Schlüssel `rechnung.v1`, der Entwurf der neuen Rechnung unter
+`rechnung.draft.v1`). Sind mehrere Tabs offen, übernimmt jeder sofort, was ein
+anderer gespeichert hat. Geht der Browserspeicher verloren (Cache leeren,
 anderes Gerät), sind auch die Rechnungen weg – deshalb unter *Stammdaten →
 Sicherung* ab und zu eine JSON-Datei herunterladen. Beim Einspielen wird die Datei
 streng geprüft; bei Fehlern bleibt alles unverändert.

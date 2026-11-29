@@ -4,7 +4,7 @@
  * Gespeichert wird bei jeder Eingabe.
  */
 
-import { moneyInput, parseMoney, parseNum } from '../format.js'
+import { formatIban, isValidIban, moneyInput, parseMoney, parseNum } from '../format.js'
 import { emptyCustomer, newId } from '../model.js'
 import { exportJson, importJson } from '../store.js'
 import { downloadBlob, el, field, textArea, textInput } from './dom.js'
@@ -47,7 +47,12 @@ function parseDays(text) {
 export function renderMasterData(ctx) {
   const { state } = ctx
   const { sender } = state
-  const root = el('section', { class: 'view' }, el('h1', {}, 'Stammdaten'))
+  const root = el(
+    'section',
+    { class: 'view' },
+    el('h1', {}, 'Stammdaten'),
+    el('p', { class: 'muted save-hint' }, 'Alles wird bei jeder Eingabe sofort gespeichert – einen Speichern-Knopf gibt es nicht.'),
+  )
 
   /**
    * @param {'name' | 'street' | 'zip' | 'city' | 'email' | 'phone' | 'taxNumber' | 'iban' | 'bic' | 'bank'} key
@@ -69,6 +74,33 @@ export function renderMasterData(ctx) {
       }),
       opts.hint,
     )
+
+  // IBAN: Prüfsumme beim Tippen kontrollieren, beim Verlassen in Vierergruppen schreiben.
+  const ibanHint = el('small', { id: 'iban-hint', 'aria-live': 'polite' })
+  const ibanInput = textInput({
+    value: sender.iban,
+    autocomplete: 'off',
+    onInput: (text) => {
+      sender.iban = text
+      ctx.save()
+      showIbanState()
+    },
+  })
+  // Fester Name und Hinweis als Beschreibung: sonst würde der Fehlertext Teil des Feldnamens.
+  ibanInput.setAttribute('aria-label', 'IBAN')
+  ibanInput.setAttribute('aria-describedby', 'iban-hint')
+  const showIbanState = () => {
+    const bad = sender.iban.trim() !== '' && !isValidIban(sender.iban)
+    ibanInput.setAttribute('aria-invalid', String(bad))
+    ibanHint.textContent = bad ? 'Die Prüfsumme stimmt nicht – bitte auf Tippfehler prüfen.' : ''
+  }
+  ibanInput.addEventListener('blur', () => {
+    if (!isValidIban(sender.iban)) return
+    sender.iban = formatIban(sender.iban)
+    ibanInput.value = sender.iban
+    ctx.save()
+  })
+  showIbanState()
 
   // Absender ----------------------------------------------------------------
   const rateInput = numberInput({
@@ -127,7 +159,7 @@ export function renderMasterData(ctx) {
       el(
         'div',
         { class: 'fields' },
-        senderText('iban', 'IBAN'),
+        el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'IBAN'), ibanInput, ibanHint),
         senderText('bic', 'BIC'),
         senderText('bank', 'Bank'),
       ),
@@ -177,6 +209,7 @@ export function renderMasterData(ctx) {
           onInput: (value) => {
             customer[key] = value
             ctx.save()
+            if (key === 'name') summary.textContent = value.trim() || 'Neuer Kunde'
           },
         }),
       )
@@ -205,12 +238,13 @@ export function renderMasterData(ctx) {
         return true
       },
     })
-    const open = customer.name.trim() === ''
+    const blank = customer.name.trim() === ''
+    const summary = el('summary', {}, customer.name.trim() || 'Neuer Kunde')
     customerList.append(
       el(
         'details',
-        { class: 'card', open },
-        el('summary', {}, customer.name.trim() || 'Neuer Kunde'),
+        { class: 'card', open: blank, 'data-blank': blank },
+        summary,
         text('name', 'Name / Firma'),
         text('contact', 'Ansprechpartner (optional)'),
         el('div', { class: 'fields' }, text('street', 'Straße und Hausnummer'), text('zip', 'PLZ', 'off'), text('city', 'Ort')),
@@ -248,9 +282,17 @@ export function renderMasterData(ctx) {
         class: 'btn',
         type: 'button',
         onclick: () => {
-          state.customers.push(emptyCustomer())
-          ctx.save()
-          ctx.refresh()
+          // Gibt es schon einen leeren Kunden, wird der ausgefüllt statt ein zweiter angelegt.
+          if (!state.customers.some((c) => c.name.trim() === '')) {
+            state.customers.push(emptyCustomer())
+            ctx.save()
+            ctx.refresh()
+          }
+          const input = document.querySelector('details[data-blank] input')
+          if (input instanceof HTMLInputElement) {
+            input.focus()
+            input.scrollIntoView({ block: 'center' })
+          }
         },
       },
       '+ Kunde hinzufügen',
