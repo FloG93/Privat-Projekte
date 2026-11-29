@@ -9,7 +9,7 @@
  */
 
 import { totalCents } from './calc.js'
-import { isValidDate } from './format.js'
+import { isValidDate, isValidIban, roundHours } from './format.js'
 
 /**
  * Stammdaten des Absenders (du selbst).
@@ -192,6 +192,9 @@ export function validateDraft(draft, state) {
   if (missing.length > 0) {
     errors.push(`Unter „Stammdaten“ fehlen noch Angaben zu dir: ${missing.join(', ')}.`)
   }
+  if (state.sender.iban.trim() !== '' && !isValidIban(state.sender.iban)) {
+    errors.push('Die IBAN unter „Stammdaten“ ist ungültig (Tippfehler?). Bitte prüfen, bevor sie auf der Rechnung steht.')
+  }
   const customer = state.customers.find((c) => c.id === draft.customerId)
   if (!customer) errors.push('Bitte einen Kunden auswählen.')
   else if (customer.name.trim() === '' || customer.street.trim() === '' || customer.city.trim() === '') {
@@ -232,7 +235,7 @@ export function buildInvoice(draft, state, now = new Date()) {
   if (!customer) throw new Error('Kunde nicht gefunden')
   const items = draft.items.map((item) => ({
     text: item.text.trim(),
-    hours: item.hours ?? 0,
+    hours: roundHours(item.hours ?? 0),
     rateCents: item.rateCents ?? 0,
   }))
   return {

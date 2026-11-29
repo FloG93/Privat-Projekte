@@ -109,7 +109,15 @@ DOM-frei und getestet; `js/ui/` zeichnet nur. Kein Service Worker.
 
 - **Beträge in Cent (ganze Zahlen), nie als Kommazahl.** Eingaben laufen über
   `parseMoney`/`parseHours` (deutsches Komma), Felder sind
-  `type="text" inputmode="decimal"`.
+  `type="text" inputmode="decimal"`. **Stunden haben höchstens zwei
+  Nachkommastellen** (`roundHours`): gerechnet wird mit dem Wert, der auf der
+  Rechnung steht, sonst lässt sich „1,33 × 65,00 €“ nicht nachrechnen.
+- **Mehrere Tabs:** Jeder Tab schreibt den ganzen Zustand zurück. `main.js`
+  übernimmt deshalb beim `storage`-Ereignis den Stand der anderen Tabs – nicht
+  entfernen, sonst überschreibt ein alter Tab neue Rechnungen.
+- Formular „Neue Rechnung“: Entwurf unter `rechnung.draft.v1` (`FormDraft`).
+  Nicht selbst geänderte Felder (`…Touched`) werden bei jedem Zeichnen neu aus
+  den Stammdaten vorbelegt (`syncDefaults`).
 - **Eine fertige Rechnung ist eine Momentaufnahme.** `Invoice` trägt Kopien von
   Absender und Kunde; das erneute PDF wird nur aus ihr erzeugt, nie aus den
   aktuellen Stammdaten. Rechnungsnummern (`JJJJ-NNN`) bleiben eindeutig und

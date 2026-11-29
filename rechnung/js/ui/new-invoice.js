@@ -2,31 +2,28 @@
  * Ansicht „Neue Rechnung“: Kunde wählen, Positionen mit Tätigkeit, Stunden und
  * Stundensatz eintragen, PDF erstellen. Alles andere kommt aus den Stammdaten.
  *
- * Das Formular hält seine Eingaben als Text (`form`), gelesen wird erst beim
- * Erstellen. So geht beim Tippen nichts verloren, und ein halb ausgefülltes
- * Formular überlebt den Wechsel in eine andere Ansicht.
+ * Das Formular hält seine Eingaben als Text (`FormDraft`), gelesen wird erst
+ * beim Erstellen. Es wird bei jeder Eingabe als Entwurf gespeichert und
+ * übersteht so den Wechsel der Ansicht und ein Neuladen der Seite (etwa wenn
+ * das Handy den Tab im Hintergrund entlädt).
+ *
+ * Was man nicht selbst angefasst hat (Kunde bei nur einem Kunden, Stundensatz,
+ * Rechnungsnummer, Rechnungsdatum), wird bei jedem Zeichnen neu aus den
+ * Stammdaten vorbelegt – sonst blieben Vorgaben vom ersten Besuch hängen.
  */
 
 import { lineCents, totalCents } from '../calc.js'
-import { formatMoney, moneyInput, parseHours, parseMoney, todayISO } from '../format.js'
+import { formatHours, formatMoney, moneyInput, parseHours, parseMoney, todayISO } from '../format.js'
 import { buildInvoice, defaultRateFor, senderMissing, suggestNumber, validateDraft } from '../model.js'
 import { createInvoicePdf, invoiceFileName } from '../pdf.js'
+import { clearDraft, loadDraft, saveDraft } from '../store.js'
 import { el, field, jsPdf, textArea, textInput } from './dom.js'
 
 /** @typedef {import('./types.js').Ctx} Ctx */
-/** @typedef {{ text: string, hours: string, rate: string, rateTouched: boolean }} ItemForm */
-/**
- * @typedef {object} Form
- * @property {string} customerId
- * @property {string} number
- * @property {boolean} numberTouched
- * @property {string} date
- * @property {string} serviceFrom
- * @property {string} serviceTo
- * @property {ItemForm[]} items
- */
+/** @typedef {import('../store.js').FormDraft} FormDraft */
+/** @typedef {FormDraft['items'][number]} ItemForm */
 
-/** @type {Form | null} */
+/** @type {FormDraft | null} */
 let form = null
 
 /** @returns {ItemForm} */
@@ -34,17 +31,15 @@ function emptyItem() {
   return { text: '', hours: '', rate: '', rateTouched: false }
 }
 
-/**
- * @param {Ctx} ctx
- * @returns {Form}
- */
-function freshForm(ctx) {
+/** @returns {FormDraft} */
+function freshForm() {
   const today = todayISO()
   return {
-    customerId: ctx.state.customers.length === 1 ? (ctx.state.customers[0]?.id ?? '') : '',
-    number: suggestNumber(ctx.state.invoices, today, ctx.state.sender.startNumber),
+    customerId: '',
+    number: '',
     numberTouched: false,
     date: today,
+    dateTouched: false,
     serviceFrom: today,
     serviceTo: '',
     items: [emptyItem()],
@@ -52,9 +47,34 @@ function freshForm(ctx) {
 }
 
 /**
+ * Kunden, die man auswählen kann: nur solche mit Namen. Ein gerade angelegter,
+ * noch leerer Kunde taucht so nicht als „(ohne Namen)“ auf.
+ * @param {Ctx} ctx
+ */
+function selectableCustomers(ctx) {
+  return ctx.state.customers.filter((c) => c.name.trim() !== '')
+}
+
+/**
+ * Belegt alles neu vor, was man nicht selbst geändert hat.
+ * @param {Ctx} ctx
+ * @param {FormDraft} f
+ */
+function syncDefaults(ctx, f) {
+  const { state } = ctx
+  const customers = selectableCustomers(ctx)
+  if (!customers.some((c) => c.id === f.customerId)) f.customerId = ''
+  if (f.customerId === '' && customers.length === 1) f.customerId = customers[0]?.id ?? ''
+  const today = todayISO()
+  if (!f.dateTouched) f.date = today
+  if (!f.numberTouched) f.number = suggestNumber(state.invoices, f.date, state.sender.startNumber)
+  applyDefaultRate(ctx, f)
+}
+
+/**
  * Setzt den Stundensatz der Positionen, die man noch nicht selbst angefasst hat.
  * @param {Ctx} ctx
- * @param {Form} f
+ * @param {FormDraft} f
  */
 function applyDefaultRate(ctx, f) {
   const cents = f.customerId === '' ? ctx.state.sender.defaultRateCents : defaultRateFor(ctx.state, f.customerId)
@@ -64,7 +84,7 @@ function applyDefaultRate(ctx, f) {
 }
 
 /**
- * @param {Form} f
+ * @param {FormDraft} f
  * @returns {import('../model.js').Draft}
  */
 function toDraft(f) {
@@ -83,21 +103,24 @@ function toDraft(f) {
 }
 
 /**
+ * Hat jemand schon etwas Eigenes eingetragen?
+ * @param {FormDraft} f
+ */
+function hasContent(f) {
+  return f.items.some((item) => item.text.trim() !== '' || item.hours.trim() !== '')
+}
+
+/**
  * @param {Ctx} ctx
  * @returns {HTMLElement}
  */
 export function renderNewInvoice(ctx) {
   const { state } = ctx
-  if (!form) {
-    form = freshForm(ctx)
-    applyDefaultRate(ctx, form)
-  }
-  const f = form
-
   const root = el('section', { class: 'view' })
   const missing = senderMissing(state.sender)
+  const customers = selectableCustomers(ctx)
 
-  if (missing.length > 0 || state.customers.length === 0) {
+  if (missing.length > 0 || customers.length === 0) {
     root.append(
       el('h1', {}, 'Neue Rechnung'),
       el(
@@ -108,13 +131,21 @@ export function renderNewInvoice(ctx) {
           'ul',
           {},
           missing.length > 0 ? el('li', {}, `Deine Angaben (es fehlt: ${missing.join(', ')})`) : null,
-          state.customers.length === 0 ? el('li', {}, 'Mindestens ein Kunde') : null,
+          customers.length === 0 ? el('li', {}, 'Mindestens ein Kunde mit Namen') : null,
         ),
         el('button', { class: 'btn primary', type: 'button', onclick: () => ctx.go('stammdaten') }, 'Stammdaten ausfüllen'),
       ),
     )
     return root
   }
+
+  // Erst jetzt, mit vollständigen Stammdaten, das Formular anlegen.
+  form ??= loadDraft() ?? freshForm()
+  const f = form
+  syncDefaults(ctx, f)
+  const persist = () => saveDraft(f)
+  root.addEventListener('input', persist)
+  root.addEventListener('change', persist)
 
   const errorBox = el('div', { class: 'card error', role: 'alert', hidden: true })
   const totalOut = el('output', { class: 'total-sum' })
@@ -124,7 +155,7 @@ export function renderNewInvoice(ctx) {
     'select',
     { 'aria-label': 'Kunde' },
     el('option', { value: '' }, '– Kunde wählen –'),
-    ...state.customers.map((c) => el('option', { value: c.id }, c.name || '(ohne Namen)')),
+    ...customers.map((c) => el('option', { value: c.id }, c.name)),
   )
   customerSelect.value = f.customerId
   customerSelect.addEventListener('change', () => {
@@ -143,6 +174,7 @@ export function renderNewInvoice(ctx) {
   const dateInput = el('input', { type: 'date', value: f.date })
   dateInput.addEventListener('input', () => {
     f.date = dateInput.value
+    f.dateTouched = true
     if (!f.numberTouched && /^\d{4}-\d{2}-\d{2}$/.test(f.date)) {
       f.number = suggestNumber(state.invoices, f.date, state.sender.startNumber)
       numberInput.value = f.number
@@ -169,6 +201,13 @@ export function renderNewInvoice(ctx) {
       const item = draft.items[index]
       out.textContent =
         item && item.hours !== null && item.rateCents !== null ? formatMoney(lineCents(item.hours, item.rateCents)) : '–'
+    })
+    // Zeigt, mit welchem Wert gerechnet wird, wenn er anders aussieht als die
+    // Eingabe („1:20“ → „= 1,33 Std.“) – so überrascht die Rechnung nicht.
+    itemsBox.querySelectorAll('[data-hours-hint]').forEach((hint, index) => {
+      const hours = draft.items[index]?.hours ?? null
+      const typed = f.items[index]?.hours.trim() ?? ''
+      hint.textContent = hours !== null && typed !== formatHours(hours) ? `= ${formatHours(hours)} Std.` : ''
     })
   }
 
@@ -204,6 +243,9 @@ export function renderNewInvoice(ctx) {
             item.text = text
           },
         })
+        area.setAttribute('aria-label', `Tätigkeitsbeschreibung Position ${index + 1}`)
+        hoursInput.setAttribute('aria-label', 'Stunden')
+        hoursInput.setAttribute('aria-describedby', `hours-hint-${index}`)
         const templatePicker =
           state.templates.length === 0
             ? null
@@ -212,7 +254,9 @@ export function renderNewInvoice(ctx) {
                   'select',
                   { 'aria-label': `Vorlage für Position ${index + 1}` },
                   el('option', { value: '' }, 'Vorlage einfügen …'),
-                  ...state.templates.map((t) => el('option', { value: t.id }, t.title || t.text.slice(0, 40))),
+                  ...state.templates
+                    .filter((t) => t.text.trim() !== '')
+                    .map((t) => el('option', { value: t.id }, t.title.trim() || t.text.slice(0, 40))),
                 )
                 select.addEventListener('change', () => {
                   const template = state.templates.find((t) => t.id === select.value)
@@ -220,6 +264,7 @@ export function renderNewInvoice(ctx) {
                   if (!template) return
                   item.text = item.text.trim() === '' ? template.text : `${item.text.trimEnd()}\n${template.text}`
                   area.value = item.text
+                  persist()
                   area.focus()
                 })
                 return select
@@ -241,6 +286,7 @@ export function renderNewInvoice(ctx) {
                     'aria-label': `Position ${index + 1} entfernen`,
                     onclick: () => {
                       f.items.splice(index, 1)
+                      persist()
                       renderItems()
                     },
                   },
@@ -252,7 +298,13 @@ export function renderNewInvoice(ctx) {
           el(
             'div',
             { class: 'item-nums' },
-            field('Stunden', hoursInput),
+            el(
+              'label',
+              { class: 'field' },
+              el('span', { class: 'field-label' }, 'Stunden'),
+              hoursInput,
+              el('small', { class: 'hours-hint', id: `hours-hint-${index}`, 'data-hours-hint': true, 'aria-live': 'polite' }),
+            ),
             field('Stundensatz (€)', rateInput),
             el('div', { class: 'field' }, el('span', { class: 'field-label' }, 'Betrag'), el('output', { class: 'amount', 'data-amount': true }, '–')),
           ),
@@ -288,7 +340,15 @@ export function renderNewInvoice(ctx) {
       return
     }
     form = null
+    clearDraft()
     ctx.notify(`Rechnung ${invoice.number} erstellt (${formatMoney(invoice.totalCents)}).`)
+    ctx.refresh()
+  }
+
+  const reset = () => {
+    if (hasContent(f) && !confirm('Alle Eingaben dieser Rechnung verwerfen?')) return
+    form = null
+    clearDraft()
     ctx.refresh()
   }
 
@@ -308,7 +368,20 @@ export function renderNewInvoice(ctx) {
       ),
     ),
     itemsBox,
-    el('button', { class: 'btn', type: 'button', onclick: () => { f.items.push(emptyItem()); applyDefaultRate(ctx, f); renderItems() } }, '+ Position'),
+    el(
+      'button',
+      {
+        class: 'btn',
+        type: 'button',
+        onclick: () => {
+          f.items.push(emptyItem())
+          applyDefaultRate(ctx, f)
+          persist()
+          renderItems()
+        },
+      },
+      '+ Position',
+    ),
     el(
       'div',
       { class: 'card total' },
@@ -317,6 +390,7 @@ export function renderNewInvoice(ctx) {
     ),
     errorBox,
     el('button', { class: 'btn primary big', type: 'button', onclick: submit }, 'PDF erstellen'),
+    el('div', { class: 'form-foot' }, el('button', { class: 'btn small', type: 'button', onclick: reset }, 'Formular leeren')),
   )
   return root
 }

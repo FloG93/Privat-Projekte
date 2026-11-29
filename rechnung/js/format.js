@@ -25,15 +25,29 @@ export function parseNum(text) {
 }
 
 /**
- * Liest Stunden: „1,5“, „1.5“ oder „1:30“ (= 1,5 Stunden).
+ * Rundet Stunden auf zwei Nachkommastellen. Auf der Rechnung stehen Stunden mit
+ * höchstens zwei Stellen; gerechnet wird mit genau diesem Wert, sonst passt
+ * „1,33 × 65,00 €“ nicht zum Betrag daneben.
+ * @param {number} hours
+ * @returns {number}
+ */
+export function roundHours(hours) {
+  return Math.round(Number((hours * 100).toFixed(6))) / 100
+}
+
+/**
+ * Liest Stunden: „1,5“, „1.5“ oder „1:30“ (= 1,5 Stunden), gerundet auf zwei
+ * Stellen (1:20 → 1,33). Ein einzelner Punkt ist immer ein Komma – Stunden
+ * haben keine Tausender, „1.250“ meint 1,25 und nicht 1250.
  * @param {string} text
  * @returns {number | null} null bei Unsinn oder negativen Werten
  */
 export function parseHours(text) {
-  const clock = /^(\d+):([0-5]\d)$/.exec(text.trim())
-  if (clock) return Number(clock[1]) + Number(clock[2]) / 60
-  const value = parseNum(text)
-  return value !== null && value >= 0 ? value : null
+  const trimmed = text.trim()
+  const clock = /^(\d+):([0-5]\d)$/.exec(trimmed)
+  if (clock) return roundHours(Number(clock[1]) + Number(clock[2]) / 60)
+  const value = parseNum(/^\d*\.\d+$/.test(trimmed) ? trimmed.replace('.', ',').replace(/^,/, '0,') : trimmed)
+  return value !== null && value >= 0 ? roundHours(value) : null
 }
 
 /**
@@ -129,4 +143,49 @@ export function isValidDate(iso) {
   if (!match) return false
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
   return date.toISOString().slice(0, 10) === iso
+}
+
+/**
+ * „1 Tag“, „14 Tage“.
+ * @param {number} days
+ */
+export function daysText(days) {
+  return `${days} ${days === 1 ? 'Tag' : 'Tage'}`
+}
+
+/**
+ * IBAN ohne Leerzeichen, in Großbuchstaben.
+ * @param {string} iban
+ */
+function compactIban(iban) {
+  return iban.replace(/\s+/g, '').toUpperCase()
+}
+
+/**
+ * Prüft eine IBAN: Aufbau, Länge (für Deutschland genau 22 Zeichen) und
+ * Prüfsumme nach ISO 13616 (Rest 1 bei Division durch 97). Fängt Tippfehler
+ * ab, bevor sie auf jeder Rechnung stehen – ob das Konto existiert, kann
+ * niemand ohne Bank prüfen.
+ * @param {string} iban
+ * @returns {boolean}
+ */
+export function isValidIban(iban) {
+  const compact = compactIban(iban)
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(compact)) return false
+  if (compact.startsWith('DE') && compact.length !== 22) return false
+  const rearranged = compact.slice(4) + compact.slice(0, 4)
+  let rest = 0
+  for (const char of rearranged) {
+    const digits = /\d/.test(char) ? char : String(char.charCodeAt(0) - 55)
+    for (const digit of digits) rest = (rest * 10 + Number(digit)) % 97
+  }
+  return rest === 1
+}
+
+/**
+ * Schreibt eine IBAN in Vierergruppen: „DE89 3704 0044 0532 0130 00“.
+ * @param {string} iban
+ */
+export function formatIban(iban) {
+  return compactIban(iban).replace(/(.{4})(?=.)/g, '$1 ')
 }

@@ -5,7 +5,7 @@
 
 import { wireThemeToggle } from '../../shared/js/theme.js'
 import { senderMissing } from './model.js'
-import { loadState, saveState } from './store.js'
+import { STORAGE_KEY, loadState, saveState } from './store.js'
 import { el } from './ui/dom.js'
 import { renderInvoices } from './ui/invoices.js'
 import { renderMasterData } from './ui/master-data.js'
@@ -14,13 +14,13 @@ import { renderNewInvoice } from './ui/new-invoice.js'
 /** @typedef {import('./ui/types.js').Ctx} Ctx */
 
 const ROUTES = /** @type {const} */ ({
-  neu: { label: 'Neue Rechnung', render: renderNewInvoice },
-  rechnungen: { label: 'Rechnungen', render: renderInvoices },
-  stammdaten: { label: 'Stammdaten', render: renderMasterData },
+  neu: { label: 'Neue Rechnung', short: 'Neu', render: renderNewInvoice },
+  rechnungen: { label: 'Rechnungen', short: 'Rechnungen', render: renderInvoices },
+  stammdaten: { label: 'Stammdaten', short: 'Stammdaten', render: renderMasterData },
 })
 
 const loaded = loadState()
-let persistent = loaded.persistent
+const persistent = loaded.persistent
 let saveFailed = false
 
 /** @type {HTMLElement} */
@@ -101,12 +101,29 @@ function drawBanner() {
 function draw() {
   const route = currentRoute()
   nav.replaceChildren(
-    ...Object.entries(ROUTES).map(([key, { label }]) =>
-      el('a', { href: `#/${key}`, ...(key === route ? { 'aria-current': 'page' } : {}) }, label),
+    ...Object.entries(ROUTES).map(([key, { label, short }]) =>
+      el(
+        'a',
+        { href: `#/${key}`, 'aria-label': label, ...(key === route ? { 'aria-current': 'page' } : {}) },
+        // Auf sehr schmalen Bildschirmen die Kurzform, damit alle drei Reiter sichtbar bleiben.
+        el('span', { class: 'label-long' }, label),
+        el('span', { class: 'label-short', 'aria-hidden': 'true' }, short),
+      ),
     ),
   )
   app.replaceChildren(ROUTES[route].render(ctx))
 }
+
+// Mehrere Tabs: Jeder Tab hält den Zustand im Speicher und schreibt ihn bei
+// jeder Änderung ganz zurück. Ohne Abgleich würde ein älterer Tab eine im
+// anderen Tab erstellte Rechnung wieder überschreiben. Deshalb übernimmt jeder
+// Tab sofort, was ein anderer gespeichert hat.
+window.addEventListener('storage', (event) => {
+  if (event.key !== null && event.key !== STORAGE_KEY) return
+  ctx.state = loadState().state
+  draw()
+  ctx.notify('In einem anderen Tab wurde etwas geändert – die Ansicht ist aktualisiert.')
+})
 
 window.addEventListener('hashchange', () => {
   draw()
