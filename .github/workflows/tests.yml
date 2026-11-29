@@ -42,6 +42,16 @@ jobs:
           node-version: 22
       - run: npm run test:bodennivel
 
+  rechnung:
+    name: Rechnung – Unit-Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run test:rechnung
+
   links:
     name: Verweise und Pfade prüfen
     runs-on: ubuntu-latest

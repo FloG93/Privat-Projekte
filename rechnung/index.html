@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Rechnung – Rechnungen als PDF</title>
+    <meta name="description" content="Rechnungen für Selbstständige (Kleinunternehmer): Kunde auswählen, Stunden und Tätigkeit eintragen, fertiges PDF herunterladen." />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <script type="module">
+      import { applyStoredTheme } from '../shared/js/theme.js'
+      applyStoredTheme()
+    </script>
+    <link rel="stylesheet" href="../shared/css/ui.css" />
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <header class="appbar">
+      <div class="wrap appbar-inner">
+        <span class="brand">Rechnung</span>
+        <nav id="nav" aria-label="Bereiche"></nav>
+        <button id="theme" class="btn icon-btn" type="button"></button>
+      </div>
+    </header>
+    <div id="banner" class="wrap"></div>
+    <main id="app" class="wrap"></main>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script src="vendor/jspdf/jspdf.umd.min.js"></script>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  addDays, formatDate, formatHours, formatMoney, isValidDate, moneyInput,
+  parseHours, parseMoney, parseNum, todayISO,
+} from '../js/format.js'
+
+describe('parseNum', () => {
+  it('liest deutsches Komma und englischen Punkt', () => {
+    assert.equal(parseNum('12,5'), 12.5)
+    assert.equal(parseNum('12.5'), 12.5)
+    assert.equal(parseNum('1.234,5'), 1234.5)
+  })
+  it('liest einen Punkt vor genau drei Ziffern als Tausenderpunkt', () => {
+    assert.equal(parseNum('1.234'), 1234)
+    assert.equal(parseNum('1.234.567'), 1234567)
+  })
+  it('liefert null bei leer und Unsinn', () => {
+    assert.equal(parseNum(''), null)
+    assert.equal(parseNum('  '), null)
+    assert.equal(parseNum('abc'), null)
+    assert.equal(parseNum('1,2,3'), null)
+  })
+})
+
+describe('parseHours', () => {
+  it('liest Dezimalstunden und h:mm', () => {
+    assert.equal(parseHours('1,5'), 1.5)
+    assert.equal(parseHours('1:30'), 1.5)
+    assert.equal(parseHours('0:45'), 0.75)
+    assert.equal(parseHours('8'), 8)
+  })
+  it('lehnt negative Werte und ungültige Minuten ab', () => {
+    assert.equal(parseHours('-1'), null)
+    assert.equal(parseHours('1:75'), null)
+    assert.equal(parseHours('x'), null)
+  })
+})
+
+describe('parseMoney', () => {
+  it('liefert Cent', () => {
+    assert.equal(parseMoney('65'), 6500)
+    assert.equal(parseMoney('65,5'), 6550)
+    assert.equal(parseMoney('1.234,56 €'), 123456)
+    assert.equal(parseMoney('0,07'), 7)
+  })
+  it('rundet ohne Gleitkomma-Fehler (1,15 € = 115 Cent)', () => {
+    assert.equal(parseMoney('1,15'), 115)
+    assert.equal(parseMoney('4,35'), 435)
+  })
+  it('lehnt negative Beträge und Unsinn ab', () => {
+    assert.equal(parseMoney('-5'), null)
+    assert.equal(parseMoney('abc'), null)
+  })
+})
+
+describe('Anzeige', () => {
+  it('formatMoney setzt Tausenderpunkt, Komma und €', () => {
+    assert.equal(formatMoney(0), '0,00 €')
+    assert.equal(formatMoney(5), '0,05 €')
+    assert.equal(formatMoney(123456), '1.234,56 €')
+    assert.equal(formatMoney(100000000), '1.000.000,00 €')
+    assert.equal(formatMoney(-250), '−2,50 €')
+  })
+  it('moneyInput schreibt für Eingabefelder', () => {
+    assert.equal(moneyInput(6500), '65,00')
+    assert.equal(moneyInput(6550), '65,50')
+  })
+  it('formatHours kürzt überflüssige Nullen', () => {
+    assert.equal(formatHours(1.5), '1,5')
+    assert.equal(formatHours(8), '8')
+    assert.equal(formatHours(7.25), '7,25')
+    assert.equal(formatHours(1 / 3), '0,33')
+  })
+})
+
+describe('Datum', () => {
+  it('formatDate dreht um', () => {
+    assert.equal(formatDate('2026-11-29'), '29.11.2026')
+    assert.equal(formatDate(''), '')
+  })
+  it('todayISO nimmt die Ortszeit', () => {
+    assert.equal(todayISO(new Date(2026, 0, 5, 23, 30)), '2026-01-05')
+  })
+  it('addDays rechnet über Monats- und Jahresgrenzen', () => {
+    assert.equal(addDays('2026-11-29', 14), '2026-12-13')
+    assert.equal(addDays('2026-12-25', 14), '2027-01-08')
+    assert.equal(addDays('2028-02-28', 1), '2028-02-29')
+    assert.equal(addDays('2026-03-01', 0), '2026-03-01')
+  })
+  it('isValidDate erkennt Scheindaten', () => {
+    assert.equal(isValidDate('2026-02-28'), true)
+    assert.equal(isValidDate('2026-02-30'), false)
+    assert.equal(isValidDate('29.11.2026'), false)
+    assert.equal(isValidDate(''), false)
+  })
+})
