@@ -1,0 +1,320 @@
+/*
+ * Rechnung – eigene Gestaltung. Farben und Grundtypografie kommen aus
+ * ../shared/css/ui.css (hell/dunkel); hier nur, was die App zusätzlich braucht.
+ * Mobil zuerst: Touch-Ziele mindestens 48 px.
+ */
+
+:root {
+  --ok: #22a06b;
+  --warn: #e0a100;
+  --bad: #e5484d;
+  --tap: 3rem;
+}
+
+h1,
+h2 {
+  line-height: 1.25;
+  margin: 0;
+}
+h1 {
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 1.25rem 0 0.4rem;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+p {
+  margin: 0.4rem 0;
+}
+
+/* Kopfleiste ---------------------------------------------------------------- */
+
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.appbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  flex-wrap: wrap;
+  padding-block: 0.25rem;
+}
+.brand {
+  flex: 1;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+/* Schmal: Titel und Umschalter oben, Navigation darunter in einer Zeile. */
+#nav {
+  display: flex;
+  order: 3;
+  flex: 1 0 100%;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+@media (min-width: 40rem) {
+  .brand {
+    flex: none;
+  }
+  #nav {
+    order: 0;
+    flex: 1;
+  }
+}
+#nav a {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-weight: 500;
+}
+#nav a[aria-current='page'] {
+  background: var(--chip);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+main {
+  padding-block: 1rem 4rem;
+}
+
+/* Bedienelemente ------------------------------------------------------------ */
+
+.btn {
+  min-height: var(--tap);
+  justify-content: center;
+}
+.btn.small {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+}
+.btn.big {
+  width: 100%;
+  margin-top: 1rem;
+  font-size: 1.05rem;
+}
+.btn.danger {
+  color: var(--bad);
+}
+.icon-btn {
+  min-width: var(--tap);
+  padding: 0.4rem;
+}
+
+select,
+input[type='text'],
+input[type='date'],
+textarea {
+  min-height: var(--tap);
+  width: 100%;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.5rem;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+textarea {
+  resize: vertical;
+  line-height: 1.4;
+}
+input[aria-invalid='true'] {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 40%, transparent);
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.6rem;
+  align-content: start;
+}
+.field-label {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+.fields {
+  display: grid;
+  gap: 0 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* Karten ------------------------------------------------------------------- */
+
+.card {
+  margin-block: 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.card.error {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 10%, var(--card));
+}
+.card.error ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+}
+.card.notice ul {
+  padding-left: 1.2rem;
+}
+details.card > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 2rem;
+}
+.customers .card,
+.templates .card {
+  margin-block: 0.5rem;
+}
+
+/* Neue Rechnung -------------------------------------------------------------- */
+
+.item {
+  display: grid;
+  gap: 0.5rem;
+}
+.item-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.item-head strong {
+  flex: 1;
+}
+.item-head select {
+  width: auto;
+  min-height: 2.5rem;
+  max-width: 55%;
+}
+.item-nums {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0 0.75rem;
+}
+.item-nums .field {
+  margin-block: 0.2rem;
+}
+.amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.item-nums .amount {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  white-space: nowrap;
+}
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.total-sum {
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 30rem) {
+  .item-nums {
+    grid-template-columns: 1fr 1fr;
+  }
+  .item-nums .field:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Rechnungen ---------------------------------------------------------------- */
+
+.years,
+.invoice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.years li {
+  display: flex;
+  justify-content: space-between;
+  padding-block: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.invoice-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1.05rem;
+}
+.invoice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+.status {
+  display: inline-block;
+  margin-top: 0.4rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.status.paid {
+  background: color-mix(in srgb, var(--ok) 20%, var(--card));
+}
+.status.open {
+  background: var(--chip);
+  color: var(--text-muted);
+}
+.status.late {
+  background: color-mix(in srgb, var(--bad) 20%, var(--card));
+}
+
+/* Hinweis ------------------------------------------------------------------ */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: min(32rem, calc(100% - 2rem));
+  padding: 0.8rem 1.1rem;
+  border-radius: 0.6rem;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 500;
+  box-shadow: var(--shadow);
+}
+.toast[hidden] {
+  display: none;
+}

@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Private Web-Projekte: `Travel-Map-Generator/`, `raum/` (Raumrechner),
-`poster/` (Musik-Poster-Generator) und `bodennivel/` (Ausgleichsmassen-Rechner). Übersicht und Aufbau: `README.md`.
+`poster/` (Musik-Poster-Generator), `bodennivel/` (Ausgleichsmassen-Rechner)
+und `rechnung/` (Rechnungs-PDFs für Kleinunternehmer). Übersicht und Aufbau: `README.md`.
 Gemeinsamer Code: `shared/`.
 
 ## Regeln, die überall gelten
@@ -100,3 +101,24 @@ Umsetzungsplan daneben unter `plans/`. Fachlogik (`js/calc.js`, `grid.js`,
   `ASSETS` eintragen (`tests/sw.test.mjs` erinnert daran).
 - Neue Icons: unverändert aus `lucide-static` nach `vendor/lucide/icons/`,
   Namen in `ICONS` (`js/ui/dom.js`) und `ASSETS` ergänzen.
+
+## Rechnung (`rechnung/`)
+
+Fachlogik (`js/format.js`, `calc.js`, `model.js`, `store.js`, `pdf.js`) ist
+DOM-frei und getestet; `js/ui/` zeichnet nur. Kein Service Worker.
+
+- **Beträge in Cent (ganze Zahlen), nie als Kommazahl.** Eingaben laufen über
+  `parseMoney`/`parseHours` (deutsches Komma), Felder sind
+  `type="text" inputmode="decimal"`.
+- **Eine fertige Rechnung ist eine Momentaufnahme.** `Invoice` trägt Kopien von
+  Absender und Kunde; das erneute PDF wird nur aus ihr erzeugt, nie aus den
+  aktuellen Stammdaten. Rechnungsnummern (`JJJJ-NNN`) bleiben eindeutig und
+  fortlaufend; die Summe wird beim Laden neu gerechnet.
+- Speicher-Schlüssel `rechnung.v1`; Datenformat nur abwärtskompatibel ändern
+  (`parseState()` in `store.js`), Rechnungen im Import streng prüfen.
+- Nur Kleinunternehmer: keine Umsatzsteuer, Hinweis nach § 19 UStG aus den
+  Stammdaten. Umsatzsteuer-Ausweis wäre eine eigene, bewusste Erweiterung.
+- jsPDF (`vendor/jspdf/`, gleiche Version wie `poster/vendor/`) wird als
+  `<script>` geladen; `pdf.js` bekommt den Konstruktor übergeben. Typen:
+  `types/jspdf.d.ts`. Änderungen am Layout immer als PDF ansehen (Umlaute, €,
+  Seitenumbruch), kein Test ersetzt das.
