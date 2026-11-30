@@ -62,7 +62,9 @@ und kein Datensatz geht verloren.
 10. PDF über das Teilen-Menü des Handys verschicken. **[N, Vorschlag 5]**
 11. Sicherungs-Erinnerung, verschlüsselte Sicherung, Sicherung prüfen. **[N, Vorschlag 6]**
 12. Statistik (siehe 9). **[N]**
-13. Datenablage in IndexedDB mit Änderungsprotokoll, Rechnungen nach dem
+13. **Helfer:** Arbeitszeit von Helfern als eigene Zeile mit eigenem
+    Stundensatz, abgefragt mit „Hat jemand geholfen?“ (siehe 6.3). **[N]**
+14. Datenablage in IndexedDB mit Änderungsprotokoll, Rechnungen nach dem
     Erstellen unveränderbar, Storno statt Löschen, Original-PDF archiviert. **[N, Ansatz A]**
 
 **Nicht-Ziele (diese Runde)** **[N: vertagt]**
@@ -73,6 +75,9 @@ und kein Datensatz geht verloren.
 - Angebote, Abschlags- und Schlussrechnungen, Rabatt, Skonto, Mitarbeiter,
   mehrere Benutzer. **[F]**
 - Eine Verfahrensdokumentation nach GoBD (gehört zum Pi-Projekt). **[F]**
+- **Barzahlung, Quittungen, Kassenbuch:** Kunden zahlen immer unbar. **[N]**
+- **Umkehr der Steuerschuld (§ 13b UStG):** keine Arbeit als Subunternehmer. **[N]**
+- Verwaltung oder Bezahlung von Helfern, Helfernamen. **[F]**
 
 **Anti-Ziele** (ein Fehlschlag, auch wenn es „funktioniert“)
 
@@ -186,6 +191,8 @@ oder USt-IdNr., Datum, fortlaufende Nummer, Leistungszeitraum, Art und Menge):
 - Das PDF zeigt bei Privatkunden einen Absatz:
   „Enthaltene Arbeits- und Fahrtkosten im Sinne von § 35a EStG: X € netto
   zzgl. Y € USt = Z €.“ (bei Kleinunternehmer ohne USt-Teil).
+- Der Absatz endet mit: „Die Steuerermäßigung setzt die unbare Zahlung auf das
+  angegebene Konto voraus.“ (Kunden zahlen immer unbar. **[N]**)
 - Arbeitspositionen und übrige Positionen erscheinen in der Tabelle **in zwei
   Blöcken** mit Zwischensumme („Arbeits- und Fahrtkosten“, „Material und
   Entsorgung“), damit der Kunde den Betrag nachvollziehen kann.
@@ -237,8 +244,16 @@ Zurück-Taste des Handys einen Schritt zurück geht statt die App zu verlassen. 
    → **Menge** (− / +, Schnellwahl; Schritt je Einheit: Std. 0,25, m³ 0,5,
    sonst 1) → **Datum** (Chips „Heute“, „Gestern“, „Anderes“) → Speichern.
    Netto und brutto werden live angezeigt.
+   **Nur bei Art Arbeit** steht unter Menge und Datum statt „Speichern“ die
+   Frage **„Hat jemand geholfen?“** mit zwei großen Knöpfen: **Nein** speichert
+   sofort (gleich viele Tipps wie ohne Helfer-Funktion, keine weiteren
+   Schaltflächen). **Ja** führt zu einem Schritt mit „Wie viele Helfer?“
+   (1 / 2 / 3) und „Wie lange je Helfer?“ (vorbelegt mit der eigenen Zeit,
+   − / +) und speichert dann **zwei Positionen**: die eigene Zeile und die
+   Helferzeile „Heckenschnitt – Helfer, 2 × 3,5 Std. = 7 Std. × 35,00 €“.
+   Beide zählen als Arbeitskosten. **[N: Frage, Ja/Nein, eigene Zeile; F: Ablauf]**
 5. Nach dem Speichern: Hinweis „Gespeichert: Heckenschnitt, 2 Std.“ mit großem
-   **Rückgängig** (8 s). Positionen in der Rechnungsansicht antippen →
+   **Rückgängig** (8 s); bei Arbeit mit Helfern nimmt es beide Zeilen zurück. Positionen in der Rechnungsansicht antippen →
    ändern/löschen, solange die Rechnung offen ist.
 6. **„Wie beim letzten Mal“:** übernimmt die Positionen der letzten erstellten
    Rechnung an diesen Kunden mit Datum heute; danach Mengen prüfen. **[F]**
@@ -263,12 +278,13 @@ löschen.
 ### 6.5 Büro: Stammdaten
 
 - **Firma:** heutige Felder + Besteuerungszeiträume (5.1) + Schalter
-  Aufbewahrungshinweis + Texte.
+  Aufbewahrungshinweis + Texte + **Helfer-Stundensatz netto** (Vorgabe für
+  alle Arbeitseinträge).
 - **Kunden:** + Typ Privat/Firma (Vorbelegung Privat), Telefon/E-Mail
   ausdrücklich optional. Kunden mit erstellten Rechnungen lassen sich **nicht
   löschen, nur sperren** (siehe 10). Knopf „Datenauszug“ je Kunde.
 - **Tätigkeiten (Katalog):** Art, Text, Einheit, Nettopreis, Steuersatz,
-  Arbeitskosten ja/nein, Reihenfolge (zuletzt/am häufigsten genutzt zuerst
+  Arbeitskosten ja/nein, bei Art Arbeit optional ein eigener Helfer-Satz, Reihenfolge (zuletzt/am häufigsten genutzt zuerst
   im Führungsmodus **[U]**). Die heutigen „Tätigkeitsvorlagen“ werden zu
   Katalogeinträgen der Art Arbeit, Einheit Std., Preis = heutiger
   Standard-Stundensatz.
@@ -306,6 +322,13 @@ Datenbank `rechnung`, Version 1, Speicher (Object Stores):
 | `pdfs` | Archiv: PDF-Bytes + SHA-256, je erstellter Rechnung/Storno |
 | `log` | Änderungsprotokoll, nur anhängen |
 | `snapshots` | automatische Zwischenstände (ohne PDFs), die letzten 30 |
+
+Eine Position: `id`, `kind` (`work`/`material`/`travel`/`disposal`),
+`text`, `unit`, `quantity`, `unitCents` (netto), `vatRate`, `labor`,
+`date` (Leistungstag), `catalogId` (falls aus dem Katalog) und bei
+Helferzeilen `helper: { count, hoursEach }` mit `quantity = count × hoursEach`
+sowie `pairedWith` (Kennung der eigenen Zeile, damit „Rückgängig“ und Ändern
+beide finden). **[F]**
 
 Jeder Datensatz: `id` (UUID), `createdAt`, `updatedAt` (ISO), `rev` (Zähler),
 `deviceId`. Zugriff nur über ein Modul `repo.js` mit Promise-Schnittstelle;
@@ -388,7 +411,8 @@ Beim ersten Start mit leerer IndexedDB und vorhandenem `rechnung.v1`:
 Im Büro, Jahr wählbar, alles aus erstellten (nicht stornierten) Rechnungen:
 
 - Kennzahlen: Umsatz netto im Jahr, offene Beträge (Anzahl, Summe,
-  davon überfällig), Stunden im Jahr, letzte Sicherung.
+  davon überfällig), Stunden im Jahr **getrennt nach eigenen und
+  Helferstunden**, letzte Sicherung.
 - Umsatz netto je Monat als Balken; umschaltbar **nach Rechnungsdatum** /
   **nach Zahlungseingang** (für die Ist-Versteuerung).
 - **Umsatzsteuer je Monat und Quartal** (beide Sichtweisen) als Hilfe für
@@ -411,13 +435,16 @@ Im Büro, Jahr wählbar, alles aus erstellten (nicht stornierten) Rechnungen:
 - **Datenauszug** je Kunde (Auskunftsrecht): lesbare Übersicht der
   gespeicherten Stammdaten und Rechnungsnummern, als Text zum Teilen.
 - Sicherungsdateien nur verschlüsselt (8.5).
+- Von Helfern wird nichts Personenbezogenes gespeichert, nur Anzahl und
+  Stunden.
 - `rechnung/DATENSCHUTZ.md`: kurze Vorlage für das Verzeichnis der
   Verarbeitungstätigkeiten und einen Datenschutzhinweis für Kunden, mit dem
   Hinweis, dass sie den Rat der Steuer-/Rechtsberatung nicht ersetzt.
 
 ## 11. Tests und Prüfung
 
-- Unit-Tests (Node, `rechnung/tests/`): Steuerberechnung je Satz und Rundung,
+- Unit-Tests (Node, `rechnung/tests/`): Helferzeile (Menge = Anzahl × Stunden,
+  Rückgängig entfernt beide), Steuerberechnung je Satz und Rundung,
   § 35a-Summen, Besteuerungsart per Stichtag inkl. Grenzfall, Nummernvergabe
   mit Storno, Zustandsübergänge und Unveränderbarkeit, Protokoll (lückenlose
   `seq`), Übernahme der Altdaten (Fixture), Verschlüsselung Hin- und Rückweg
