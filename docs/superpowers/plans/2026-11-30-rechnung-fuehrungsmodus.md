@@ -65,7 +65,7 @@
 | `rechnung/js/ui/share.js` | Teilen-Menü mit Fallback Download | 12 |
 | `rechnung/sw.js`, `manifest.webmanifest`, `icons/` | Offline, Installation | 17 |
 
-Gelöscht in Task 9: `rechnung/js/ui/new-invoice.js`, `invoices.js`, `master-data.js`, `types.js` (ersetzt). `store.js` wird in Task 4 zu `legacy-store.js` umbenannt.
+Gelöscht in Task 9: `rechnung/js/ui/new-invoice.js`, `invoices.js`, `master-data.js`, `types.js` (ersetzt). `store.js` wird in Task 4 zu `legacy-store.js`, `pdf.js` zu `pdf-legacy.js`; zusammen mit `calc-legacy.js` und `model-legacy.js` (Tasks 1–2) bleiben sie dauerhaft für die Übernahme alter Daten und Sicherungen.
 
 ---
 
@@ -119,7 +119,7 @@ assert.deepEqual([s.net, s.vat, s.gross, s.byRate.length, s.labor.gross], [9000,
 ```
 
 - [ ] **Step 2:** `npm run test:rechnung` → FAIL (Module/Exporte fehlen).
-- [ ] **Step 3:** Alte `calc.js` nach `calc-legacy.js` kopieren und die alte `model.js` darauf umstellen. Dann `taxmode.js` und `calc.js` umsetzen. `labor.vat` = Summe über Sätze von `vatCents(laborNet je Satz, Satz)`. `totalCents`/`totalHours` entfallen; `model.js` (alt) und alte UI importieren sie noch → dort vorübergehend aus einer Datei `calc-legacy.js` (Kopie der alten `calc.js`) importieren, bis Task 9 die alte UI löscht.
+- [ ] **Step 3:** Alte `calc.js` nach `calc-legacy.js` kopieren und die alte `model.js` darauf umstellen. Dann `taxmode.js` und `calc.js` umsetzen. `labor.vat` = Summe über Sätze von `vatCents(laborNet je Satz, Satz)`. `totalCents`/`totalHours` entfallen aus `calc.js`; alte Tests für sie wandern mit nach `calc-legacy`.
 - [ ] **Step 4:** `npm run check` → PASS.
 - [ ] **Step 5:** Commit „Rechnung: Besteuerungsart nach Stichtag und Summen je Steuersatz rechnen“.
 
@@ -190,7 +190,7 @@ assert.equal(buildCancellation(smallIssued, { ...c, issueDate: '2026-12-15' }).t
 assert.deepEqual(quickQuantities('m³'), [0.5, 1, 2, 3]); assert.equal(quantityStep('Std.'), 0.25)
 ```
 
-- [ ] **Step 2:** FAIL. **Step 3:** umsetzen; Fehlertexte enthalten die Wörter `Stichtag`, `Leistungsdatum`, `IBAN` sowie die bisherigen Pflichtfeld-Meldungen aus `senderMissing`. Taxmode = `taxModeAt(company.taxPeriods, serviceRange.to)`.
+- [ ] **Step 2:** FAIL. **Step 3:** Alte `model.js` nach `model-legacy.js` kopieren (importiert `calc-legacy.js`) und alle Importe der alten UI sowie von `store.js` darauf umstellen; alte Modelltests entfallen (die alte UI lebt nur bis Task 9). Dann `model.js` neu schreiben; Fehlertexte enthalten die Wörter `Stichtag`, `Leistungsdatum`, `IBAN` sowie die bisherigen Pflichtfeld-Meldungen aus `senderMissing`. Taxmode = `taxModeAt(company.taxPeriods, serviceRange.to)`.
 - [ ] **Step 4:** `npm run check` → PASS. **Step 5:** Commit „Rechnung: Datenmodell mit offenen Rechnungen, Helferzeilen und Storno“.
 
 ### Task 3: Datenablage mit Änderungsprotokoll
@@ -279,13 +279,13 @@ assert.deepEqual(quickQuantities('m³'), [0.5, 1, 2, 3]); assert.equal(quantityS
   - `exportAll(repo): Promise<Payload>`; `Payload = { format: 'rechnung-daten', version: 1, exportedAt, stores: Record<'settings'|'customers'|'catalog'|'invoices'|'payments'|'pdfs'|'log', object[]> }` (PDF-Bytes Base64; `snapshots` nicht)
   - `verifyPayload(payload: unknown): Promise<{ ok: boolean, counts: { invoices: number, customers: number, pdfs: number }, problems: string[] }>` – Aufbau, jede `issued`-Rechnung hat ein PDF, SHA-256 jedes PDFs stimmt
   - `restoreAll(repo, payload): Promise<void>` – vorher `takeSnapshot(repo, 'vor dem Einspielen')`, dann `replaceAll`
-  - `readBackupFile(text: string, password: string|null): Promise<Payload>` – erkennt verschlüsselte Hülle, neue unverschlüsselte Payload **nicht** (nur lesen bei `format: 'rechnung-daten'` aus Tests), alte `rechnung.v1`-JSON → über `migrateLegacy` umgewandelt
+  - `readBackupFile(text: string, password: string|null): Promise<{ kind: 'payload', payload: Payload } | { kind: 'legacy', raw: unknown }>` – verschlüsselte Hülle → entschlüsseln und `verifyPayload`; alte `rechnung.v1`-JSON (`version: 1` mit `sender`) → `kind: 'legacy'` (die Übernahme samt Alt-PDFs macht `importLegacy` aus Task 9, weil PDFs nur im Browser entstehen); alles andere → Fehler „Das ist keine Sicherung dieser App.“
   - `backupFileName(todayISO): string` → `rechnung-sicherung-${todayISO}.rsich`
   - `reminderState(lastBackupISO: string|null, todayISO): 'ok'|'due'|'overdue'` – `due` ab 7 Tagen, `overdue` ab 14 Tagen oder `null`
   - `takeSnapshot(repo, reason: string, now = new Date()): Promise<void>` (Payload ohne `pdfs` in `snapshots`, `log: false`, hält die neuesten 30)
   - `shouldSnapshot(lastSnapshotAt: string|null, lastChangeAt: string|null, now: Date): boolean` – nur wenn seither geändert und ≥ 60 min vergangen
 
-- [ ] **Step 1: Failing tests:** Hin- und Rückweg (`iterations` 1000 in Tests); falsches Passwort → `WrongPasswordError`; ein verändertes Byte in `data` → `WrongPasswordError`; `verifyPayload` findet verfälschtes PDF (`problems` nennt die Rechnungsnummer) und fehlendes PDF; `restoreAll` legt vorher einen Zwischenstand an; 31 Zwischenstände → 30 bleiben, der älteste ist weg; `reminderState(null,…) === 'overdue'`, 6 Tage `'ok'`, 7 `'due'`, 14 `'overdue'`; `shouldSnapshot` false ohne Änderung, false nach 59 min, true nach 60 min; alte JSON-Sicherung (Fixture aus Task 4) wird gelesen.
+- [ ] **Step 1: Failing tests:** Hin- und Rückweg (`iterations` 1000 in Tests); falsches Passwort → `WrongPasswordError`; ein verändertes Byte in `data` → `WrongPasswordError`; `verifyPayload` findet verfälschtes PDF (`problems` nennt die Rechnungsnummer) und fehlendes PDF; `restoreAll` legt vorher einen Zwischenstand an; 31 Zwischenstände → 30 bleiben, der älteste ist weg; `reminderState(null,…) === 'overdue'`, 6 Tage `'ok'`, 7 `'due'`, 14 `'overdue'`; `shouldSnapshot` false ohne Änderung, false nach 59 min, true nach 60 min; alte JSON-Sicherung (Fixture aus Task 4) liefert `kind: 'legacy'`; unverschlüsseltes neues Format wird abgelehnt.
 - [ ] **Step 2:** FAIL. **Step 3:** umsetzen (nur `crypto.subtle`). **Step 4:** `npm run check` → PASS.
 - [ ] **Step 5:** Commit „Rechnung: verschlüsselte Sicherung, Prüfung und Zwischenstände“.
 
@@ -337,14 +337,16 @@ Ab Task 9 zeigt `index.html` auf die neue App. Zwischenstände dieses Teils werd
 **Files:**
 - Modify: `rechnung/index.html`, `rechnung/js/main.js` (neu), `rechnung/js/ui/dom.js`, `rechnung/css/app.css`
 - Create: `rechnung/js/ui/router.js`, `rechnung/js/ui/app-state.js`, `rechnung/css/baustelle.css`, `rechnung/tests/router.test.mjs`
-- Delete: `rechnung/js/ui/new-invoice.js`, `invoices.js`, `master-data.js`, `types.js`, `rechnung/js/calc-legacy.js`, `model-legacy.js`
+- Create: `rechnung/js/ui/import-legacy.js`
+- Delete: `rechnung/js/ui/new-invoice.js`, `invoices.js`, `master-data.js`, `types.js` (`calc-legacy.js`, `model-legacy.js`, `legacy-store.js`, `pdf-legacy.js` bleiben: Übernahme und Alt-PDFs brauchen sie)
 
 **Interfaces:**
 - Produces:
   - `parseRoute(hash: string): Route`, `routeHash(route: Route): string` mit `Route = { area: 'baustelle'|'buero', screen: string, params: Record<string,string> }`. Routen: `#/baustelle`, `#/baustelle/neuer-kunde`, `#/baustelle/kunde/:customerId`, `#/baustelle/rechnung/:id`, `…/:id/art`, `…/:id/auswahl/:kind`, `…/:id/neu/:kind`, `…/:id/menge`, `…/:id/helfer`, `…/:id/abschluss`, `…/:id/pruefen`, `…/:id/fertig`; `#/buero/rechnungen`, `#/buero/statistik`, `#/buero/stammdaten/:tab` (`firma|kunden|taetigkeiten`), `#/buero/sicherung`. Unbekannt → `#/baustelle`.
   - `AppState` (in `app-state.js`): `{ repo: Repo, persistent: boolean, data: { company, app, customers, catalog, invoices, payments }, reload(): Promise<void>, save(changes: Change[]): Promise<void>, notify(text: string, undo?: () => Promise<void>): void }` – `save` ruft `repo.apply`, lädt neu, sendet `BroadcastChannel('rechnung').postMessage('changed')` und zeichnet neu.
   - `dom.js` neu: `openSheet(content: Node, onClose: () => void): () => void`; `toast(text, undo?: { label: 'Rückgängig', run: () => void }, ms = 8000)`.
-- Start-Ablauf in `main.js`: Repo öffnen (`openIndexedDbRepo`; Fehler → `createMemoryRepo` + rote Warnung „Daten können in diesem Browser nicht gespeichert werden …“) → wenn `settings.app` fehlt und `localStorage['rechnung.v1']` existiert: `migrateLegacy`, Änderungen anwenden, für jede Altrechnung `pdf-legacy.js` erzeugen, SHA-256, in `pdfs` ablegen, `invoice.pdfId` **vor** dem Anwenden setzen (Rechnung wird nur einmal geschrieben) → `navigator.storage?.persist?.()` → wenn `company.taxPeriods` nur Kleinunternehmer enthält und `app.askedTaxMode` fehlt: Blatt „Weist du ab jetzt Umsatzsteuer aus? Ab welchem Datum?“ (Ja + Datum → Zeitraum `regular` anfügen; Nein → merken) **[§5.1]** → Router starten.
+  - `importLegacy(app: AppState, raw: unknown, draftRaw: unknown): Promise<{ warnings: string[] }>` in `rechnung/js/ui/import-legacy.js` – `migrateLegacy` + Alt-PDFs (`pdf-legacy.js`) + Hash + ein `repo.apply`; genutzt beim Start und in Task 16.
+- Start-Ablauf in `main.js`: Repo öffnen (`openIndexedDbRepo`; Fehler → `createMemoryRepo` + rote Warnung „Daten können in diesem Browser nicht gespeichert werden …“) → wenn `settings.app` fehlt und `localStorage['rechnung.v1']` existiert: `importLegacy` (setzt `invoice.pdfId` **vor** dem Anwenden, die Rechnung wird nur einmal geschrieben); `warnings` als Hinweis anzeigen → `navigator.storage?.persist?.()` → wenn `company.taxPeriods` nur Kleinunternehmer enthält und `app.askedTaxMode` fehlt: Blatt „Weist du ab jetzt Umsatzsteuer aus? Ab welchem Datum?“ (Ja + Datum → Zeitraum `regular` anfügen; Nein → merken) **[§5.1]** → Router starten.
 - Kopfleiste: Umschalter `Baustelle | Büro`, Pill „offline bereit“ (Task 17 schaltet sie scharf), Hell/Dunkel aus `shared/js/theme.js`. `baustelle.css` gilt unter `html[data-area="baustelle"]` mit den Mockup-Tokens: hell `--bg #f7f7f5`, `--card #fff`, `--chip #ecece8`, `--line #c9c9c2`, `--line-strong #8d8d85`, `--text #0b0c0d`, `--muted #3a3d42`, `--accent #0a6e65`, `--accent-soft #cfeae6`, `--warn-soft #ffe08a`, `--warn-ink #3d2b00`; dunkel `--bg #000`, `--card #111214`, `--chip #1e2024`, `--line #3a3d44`, `--line-strong #6b707a`, `--text #fff`, `--muted #d0d4da`, `--accent #3ff0d8`, `--accent-ink #001a17`, `--accent-soft #0b3a35`, `--warn-soft #4a3a00`, `--warn-ink #ffe27a`; Grundschrift 19 px, `--tap 4.25rem`, `--tile 6rem`, Knopfschrift 800 **[§6.2]**.
 
 - [ ] **Step 1: Failing tests** `router.test.mjs`: `parseRoute('#/baustelle/rechnung/abc/menge')` → `{ area:'baustelle', screen:'menge', params:{ id:'abc' } }`; `routeHash` ist die Umkehrung für alle Routen; `parseRoute('#/irgendwas')` → Start.
@@ -443,7 +445,7 @@ Ab Task 9 zeigt `index.html` auf die neue App. Zwischenstände dieses Teils werd
 
 **Interfaces:**
 - Consumes: Task 6 komplett, `sharePdf`-Muster für Dateien (`share.js` um `shareFile(blob, name)` erweitern).
-- Inhalt **[§8]**: Hinweisband nach `reminderState` („Letzte Sicherung vor N Tagen …“, ab 14 Tagen rot); Passwortfeld (zweimal bei Erstellen, wird nicht gespeichert, Text „Ohne Passwort lässt sie sich nicht öffnen – auch nicht von dir.“); „Sicherung erstellen und teilen“ → `.rsich` über `shareFile`, setzt `app.lastBackupAt`; „Sicherung prüfen“ (Datei + Passwort → Ergebnis „✓ … lesbar: N Rechnungen, N Kunden, N PDFs, alle Prüfwerte stimmen“ oder Liste der Probleme, ändert nichts); „Sicherung einspielen …“ (Datei, Passwort falls nötig, Bestätigung im Blatt, `restoreAll`); Liste „Automatische Zwischenstände“ mit „Zurückholen“ (Bestätigung, vorher eigener Zwischenstand); Gerätestatus „Dauerhafter Speicher erlaubt“ (`navigator.storage.persisted()`), „Als App installiert“ (`display-mode: standalone`). In `main.js`: nach jedem `save` `shouldSnapshot` prüfen; beim Start und nach jedem Erstellen `reminderState` → bei `due`/`overdue` Hinweis im Büro und auf der Fertig-Ansicht.
+- Inhalt **[§8]**: Hinweisband nach `reminderState` („Letzte Sicherung vor N Tagen …“, ab 14 Tagen rot); Passwortfeld (zweimal bei Erstellen, wird nicht gespeichert, Text „Ohne Passwort lässt sie sich nicht öffnen – auch nicht von dir.“); „Sicherung erstellen und teilen“ → `.rsich` über `shareFile`, setzt `app.lastBackupAt`; „Sicherung prüfen“ (Datei + Passwort → Ergebnis „✓ … lesbar: N Rechnungen, N Kunden, N PDFs, alle Prüfwerte stimmen“ oder Liste der Probleme, ändert nichts); „Sicherung einspielen …“ (Datei, Passwort falls nötig, Bestätigung im Blatt; `kind: 'payload'` → `restoreAll`, `kind: 'legacy'` → Zwischenstand, Speicher leeren, `importLegacy`); Liste „Automatische Zwischenstände“ mit „Zurückholen“ (Bestätigung, vorher eigener Zwischenstand); Gerätestatus „Dauerhafter Speicher erlaubt“ (`navigator.storage.persisted()`), „Als App installiert“ (`display-mode: standalone`). In `main.js`: nach jedem `save` `shouldSnapshot` prüfen; beim Start und nach jedem Erstellen `reminderState` → bei `due`/`overdue` Hinweis im Büro und auf der Fertig-Ansicht.
 
 - [ ] **Step 1:** umsetzen. **Step 2: Browser-Probe:** Sicherung erstellen (Download abfangen), Daten ändern, „prüfen“ meldet OK, falsches Passwort → klare Meldung ohne Änderung; einspielen → alter Stand zurück, ein Zwischenstand „vor dem Einspielen“ existiert; alte JSON-Sicherung aus Teil 1 einspielen funktioniert.
 - [ ] **Step 3:** `npm run check` → PASS. Commit „Rechnung: verschlüsselte Sicherung, Prüfung und Zwischenstände in der Oberfläche“.
