@@ -78,7 +78,9 @@ es genau dort weiter.
   nach jeder Rechnung), archivierte Original-PDFs mit Prüfwert,
   **verschlüsselte Sicherungsdatei** (`.rsich`, Passwort) zum Teilen in Cloud,
   Mail oder auf einen USB-Stick, Erinnerung nach 7 bzw. 14 Tagen und
-  „Sicherung prüfen“, ohne etwas zu verändern.
+  „Sicherung prüfen“, ohne etwas zu verändern. Beim Einspielen einer älteren
+  Sicherung bleiben danach erstellte Rechnungen samt PDF erhalten; eine
+  fremde Sicherung mit denselben Rechnungsnummern wird abgewiesen.
 - Auf dem **iPhone** die App zum Home-Bildschirm hinzufügen – sonst löscht
   Safari die Daten nach 7 Tagen ohne Nutzung.
 - Kunden mit Rechnungen lassen sich nur sperren; gelöscht werden können sie
