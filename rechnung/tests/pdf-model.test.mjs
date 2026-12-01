@@ -4,13 +4,15 @@ import { DEFAULT_COMPANY, buildCancellation, emptyCustomer, helperPosition, issu
 import { buildPdfModel } from '../js/pdf-model.js'
 
 const E = ' €'
-/** @type {import('../js/model.js').CatalogEntry[]} */
-const [hecke, anfahrt, gruen, samen] = [
-  { id: 'c1', kind: 'work', text: 'Heckenschnitt', unit: 'Std.', unitCents: 4500, vatRate: 19, labor: true, helperRateCents: null },
-  { id: 'c2', kind: 'travel', text: 'Anfahrt Pauschale', unit: 'psch.', unitCents: 2500, vatRate: 19, labor: true, helperRateCents: null },
-  { id: 'c3', kind: 'disposal', text: 'Grünschnitt', unit: 'm³', unitCents: 3000, vatRate: 19, labor: false, helperRateCents: null },
-  { id: 'c4', kind: 'material', text: 'Rasensamen', unit: 'kg', unitCents: 1290, vatRate: 7, labor: false, helperRateCents: null },
-]
+/** @typedef {import('../js/model.js').CatalogEntry} CatalogEntry */
+/** @type {CatalogEntry} */
+const hecke = { id: 'c1', kind: 'work', text: 'Heckenschnitt', unit: 'Std.', unitCents: 4500, vatRate: 19, labor: true, helperRateCents: null }
+/** @type {CatalogEntry} */
+const anfahrt = { id: 'c2', kind: 'travel', text: 'Anfahrt Pauschale', unit: 'psch.', unitCents: 2500, vatRate: 19, labor: true, helperRateCents: null }
+/** @type {CatalogEntry} */
+const gruen = { id: 'c3', kind: 'disposal', text: 'Grünschnitt', unit: 'm³', unitCents: 3000, vatRate: 19, labor: false, helperRateCents: null }
+/** @type {CatalogEntry} */
+const samen = { id: 'c4', kind: 'material', text: 'Rasensamen', unit: 'kg', unitCents: 1290, vatRate: 7, labor: false, helperRateCents: null }
 const company = {
   ...DEFAULT_COMPANY, name: 'Max Muster', street: 'Hauptstr. 1', zip: '79100', city: 'Freiburg', taxNumber: '12/345', iban: 'DE89370400440532013000',
   taxPeriods: [{ from: '2026-01-01', mode: /** @type {const} */ ('small') }, { from: '2026-12-01', mode: /** @type {const} */ ('regular') }],
