@@ -5,7 +5,7 @@
 
 import { wireThemeToggle } from '../../shared/js/theme.js'
 import { senderMissing } from './model-legacy.js'
-import { STORAGE_KEY, loadState, saveState } from './store.js'
+import { STORAGE_KEY, loadState, saveState } from './legacy-store.js'
 import { el } from './ui/dom.js'
 import { renderInvoices } from './ui/invoices.js'
 import { renderMasterData } from './ui/master-data.js'

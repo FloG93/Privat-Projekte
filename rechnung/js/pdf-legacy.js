@@ -1,4 +1,7 @@
 /**
+ * ALTBESTAND: PDF-Layout der ersten Fassung. Erzeugt beim Übernehmen die
+ * Archiv-PDFs alter Rechnungen, damit sie aussehen wie damals verschickt.
+ *
  * Rechnungs-PDF (A4, angelehnt an DIN 5008): Briefkopf, Anschriftfeld im
  * Fensterbriefumschlag, Infoblock, Positionstabelle, Summe, Hinweis nach § 19
  * UStG, Zahlungsangabe, Fußzeile mit Kontakt und Steuernummer auf jeder Seite.

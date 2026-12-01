@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import { buildInvoice, emptyCustomer, emptyState } from '../js/model-legacy.js'
 import {
   DRAFT_KEY, STORAGE_KEY, clearDraft, exportJson, importJson, loadDraft, loadState, parseState, saveDraft, saveState,
-} from '../js/store.js'
+} from '../js/legacy-store.js'
 
 /** Speicher im Arbeitsspeicher, wie localStorage. */
 function memoryStorage(/** @type {Record<string, string>} */ initial = {}) {
@@ -108,7 +108,7 @@ describe('Export und Import', () => {
 })
 
 describe('Entwurf der neuen Rechnung', () => {
-  /** @returns {import('../js/store.js').FormDraft} */
+  /** @returns {import('../js/legacy-store.js').FormDraft} */
   const draft = () => ({
     customerId: 'k1', number: '2026-003', numberTouched: false, date: '2026-11-29', dateTouched: false,
     serviceFrom: '2026-11-28', serviceTo: '', items: [{ text: 'Beratung', hours: '1,5', rate: '65,00', rateTouched: true }],

@@ -1,4 +1,7 @@
 /**
+ * ALTBESTAND: Speicher der ersten Fassung (`rechnung.v1` im localStorage).
+ * Bleibt zum Lesen und Prüfen alter Daten und Sicherungen (Übernahme).
+ *
  * Speichern, Laden, Export und Import.
  *
  * Alles liegt in einem Dokument unter `rechnung.v1` im localStorage. Gespeichert

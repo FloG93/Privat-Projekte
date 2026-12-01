@@ -15,12 +15,12 @@
 import { lineCents, totalCents } from '../calc-legacy.js'
 import { formatHours, formatMoney, moneyInput, parseHours, parseMoney, todayISO } from '../format.js'
 import { buildInvoice, defaultRateFor, senderMissing, suggestNumber, validateDraft } from '../model-legacy.js'
-import { createInvoicePdf, invoiceFileName } from '../pdf.js'
-import { clearDraft, loadDraft, saveDraft } from '../store.js'
+import { createInvoicePdf, invoiceFileName } from '../pdf-legacy.js'
+import { clearDraft, loadDraft, saveDraft } from '../legacy-store.js'
 import { el, field, jsPdf, textArea, textInput } from './dom.js'
 
 /** @typedef {import('./types.js').Ctx} Ctx */
-/** @typedef {import('../store.js').FormDraft} FormDraft */
+/** @typedef {import('../legacy-store.js').FormDraft} FormDraft */
 /** @typedef {FormDraft['items'][number]} ItemForm */
 
 /** @type {FormDraft | null} */

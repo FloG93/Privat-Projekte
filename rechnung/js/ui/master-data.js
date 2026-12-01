@@ -6,7 +6,7 @@
 
 import { formatIban, isValidIban, moneyInput, parseMoney, parseNum } from '../format.js'
 import { emptyCustomer, newId } from '../model-legacy.js'
-import { exportJson, importJson } from '../store.js'
+import { exportJson, importJson } from '../legacy-store.js'
 import { downloadBlob, el, field, textArea, textInput } from './dom.js'
 
 /** @typedef {import('./types.js').Ctx} Ctx */

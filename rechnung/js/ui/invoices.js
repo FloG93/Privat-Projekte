@@ -5,7 +5,7 @@
 
 import { formatDate, formatMoney, isValidDate, todayISO } from '../format.js'
 import { revenueByYear } from '../model-legacy.js'
-import { createInvoicePdf, dueDate, invoiceFileName } from '../pdf.js'
+import { createInvoicePdf, dueDate, invoiceFileName } from '../pdf-legacy.js'
 import { el, jsPdf } from './dom.js'
 
 /** @typedef {import('./types.js').Ctx} Ctx */
