@@ -108,3 +108,80 @@ export function jsPdf() {
   if (!lib) throw new Error('Die PDF-Bibliothek wurde nicht geladen. Bitte die Seite neu laden.')
   return lib.jsPDF
 }
+
+/**
+ * Öffnet ein Blatt von unten (Stammdaten, Position ändern, Rückfragen).
+ * Schließt über den Hintergrund, Escape oder die zurückgegebene Funktion.
+ * @param {Node} content
+ * @param {() => void} [onClose]
+ * @returns {() => void} schließt das Blatt
+ */
+export function openSheet(content, onClose) {
+  const root = document.querySelector('#sheet-root') ?? document.body
+  const panel = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, el('div', { class: 'sheet-inner' }, content))
+  const scrim = el('div', { class: 'scrim' })
+  let open = true
+  const close = () => {
+    if (!open) return
+    open = false
+    scrim.remove()
+    panel.remove()
+    document.removeEventListener('keydown', onKey)
+    onClose?.()
+  }
+  /** @param {KeyboardEvent} event */
+  const onKey = (event) => {
+    if (event.key === 'Escape') close()
+  }
+  scrim.addEventListener('click', close)
+  document.addEventListener('keydown', onKey)
+  root.append(scrim, panel)
+  const first = panel.querySelector('input, select, textarea, button')
+  if (first instanceof HTMLElement) first.focus()
+  return close
+}
+
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let toastTimer
+
+/**
+ * Kurze Meldung unten, optional mit großem „Rückgängig“.
+ * @param {string} text
+ * @param {{ label: string, run: () => void } | undefined} [undo]
+ * @param {number} [ms]
+ */
+export function toast(text, undo, ms = 8000) {
+  const box = document.querySelector('#toast')
+  if (!(box instanceof HTMLElement)) return
+  clearTimeout(toastTimer)
+  box.replaceChildren(
+    el('span', {}, text),
+    ...(undo
+      ? [
+          el('button', {
+            type: 'button',
+            class: 'toast-undo',
+            onclick: () => {
+              box.hidden = true
+              clearTimeout(toastTimer)
+              undo.run()
+            },
+          }, undo.label),
+        ]
+      : []),
+  )
+  box.hidden = false
+  toastTimer = setTimeout(() => {
+    box.hidden = true
+  }, ms)
+}
+
+/**
+ * Lässt leere Einträge weg – für `append` und `replaceChildren`, die kein
+ * `null` annehmen.
+ * @param {...(Node | string | null | false | undefined)} items
+ * @returns {(Node | string)[]}
+ */
+export function compact(...items) {
+  return /** @type {(Node | string)[]} */ (items.filter((item) => item !== null && item !== false && item !== undefined))
+}

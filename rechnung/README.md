@@ -1,84 +1,120 @@
 # Rechnung
 
-Rechnungen für Selbstständige als PDF – für **Kleinunternehmer nach § 19 UStG**
-(keine Umsatzsteuer). Einmal Stammdaten eintragen, danach nach jeder Tätigkeit
-nur noch Kunde wählen, Stunden, Stundensatz und Beschreibung eintragen und das
-PDF herunterladen. Alles läuft im Browser, nichts wird hochgeladen.
+Rechnungen für Handwerk und Garten, direkt auf der Baustelle erfasst. Die App
+fragt Schritt für Schritt nach, was gemacht wurde – Arbeit (auch mit Helfern),
+Material, Anfahrt, Entsorgung –, hält offene Rechnungen über mehrere Tage und
+fragt am Ende: „Rechnung abgeschlossen?“ Heraus kommt ein PDF mit
+Umsatzsteuer, dem Arbeitskosten-Betrag nach § 35a EStG und dem
+Aufbewahrungshinweis für Privatkunden. Läuft im Browser, offline und als
+installierte App; die Daten verlassen das Gerät nicht.
 
 **Online:** <https://flog93.github.io/Privat-Projekte/rechnung/>
 
 ## So benutzt du es
 
-1. **Stammdaten** (einmalig): deine Angaben (Name, Adresse, Steuernummer, IBAN),
-   Voreinstellungen (Standard-Stundensatz, Zahlungsziel), Kunden und – optional –
-   Tätigkeitsvorlagen für Wiederkehrendes.
-2. **Neue Rechnung**: Kunde aus der Liste, Stunden (`1,5` oder `1:30`),
-   Stundensatz (kommt vom Kunden oder aus deinen Voreinstellungen) und
-   Tätigkeit (frei oder per Vorlage). **PDF erstellen** speichert die Rechnung
-   und lädt das PDF herunter. Mehrere Positionen sind möglich. Ein halb
-   ausgefülltes Formular bleibt als Entwurf erhalten, auch nach dem Neuladen;
-   **Formular leeren** verwirft ihn.
-3. **Rechnungen**: alle erstellten Rechnungen, PDF erneut laden,
-   Zahlungseingang mit Datum erfassen, Umsatz je Jahr.
+### Einmalig: Stammdaten (Büro → Stammdaten)
 
-Stunden werden auf zwei Nachkommastellen gerundet und genau so gerechnet,
-wie sie auf der Rechnung stehen: `1:20` wird zu 1,33 Std. (das Formular zeigt
-das unter dem Feld an). So lässt sich jede Zeile nachrechnen.
+- **Firma:** Name, Anschrift, Steuernummer, IBAN (wird geprüft), Zahlungsziel,
+  **Besteuerung** (Kleinunternehmer oder Regelbesteuerung, jeweils ab einem
+  Datum), Helfer-Stundensatz, Texte auf der Rechnung.
+- **Tätigkeiten:** Katalog mit Art (Arbeit, Material, Anfahrt, Entsorgung),
+  Einheit, **Nettopreis**, Steuersatz (19 / 7 / 0 %) und ob der Eintrag als
+  Arbeitskosten (§ 35a) zählt. Neue Einträge lassen sich auch unterwegs
+  anlegen.
+- **Kunden:** Privat oder Firma, Anschrift; Telefon und E-Mail sind freiwillig.
 
-## Was auf der Rechnung steht
+### Auf der Baustelle (Führungsmodus)
 
-A4 im Stil von DIN 5008 (passt in einen Fensterumschlag): Briefkopf,
-Empfängeranschrift, Rechnungsnummer, Datum, Leistungsdatum bzw. -zeitraum,
-optional Kundennummer, Positionstabelle (Stunden, Satz, Betrag), Gesamtbetrag,
-Hinweis nach § 19 UStG, Zahlungsziel mit Bankverbindung und Fußzeile mit
-Kontakt und Steuernummer auf jeder Seite. Lange Rechnungen laufen über mehrere
-Seiten.
+1. **Für wen arbeitest du heute?** Kunde antippen. Offene Rechnungen stehen
+   oben; mehrere gleichzeitig sind möglich.
+2. **+ Position erfassen:** Art → Eintrag → Menge (− / + oder Schnellwahl) und
+   Tag (heute, gestern, anderes). Bei Arbeit folgt **„Hat jemand geholfen?“** –
+   *Nein* speichert sofort, *Ja* fragt nach Anzahl und Zeit der Helfer und legt
+   eine eigene Helferzeile an.
+3. Nach jedem Speichern gibt es ein paar Sekunden lang **Rückgängig**.
+   Positionen antippen zum Ändern oder Löschen, solange die Rechnung offen ist.
+   **„Wie beim letzten Mal“** übernimmt die Positionen der letzten Rechnung an
+   diesen Kunden.
+4. **Für heute fertig → Rechnung abgeschlossen?**
+   *Nein:* sie bleibt offen, morgen geht es weiter.
+   *Ja:* Prüfen (Summen, § 35a-Betrag, Rechnungsdatum, Vorschau) → **Rechnung
+   erstellen** → PDF über das Teilen-Menü verschicken.
 
-- Rechnungsnummern: `JJJJ-NNN` (z. B. `2026-007`), je Jahr fortlaufend. Du kannst
-  die Nummer überschreiben; doppelte Nummern lässt die App nicht zu. Wer schon
-  Rechnungen woanders geschrieben hat, stellt unter *Voreinstellungen* die erste
-  Nummer des Jahres ein.
-- Eine erstellte Rechnung ist eine **Momentaufnahme**: Ändern sich später deine
-  Adresse oder die Bankverbindung, bleibt das erneut geladene PDF so, wie es
-  verschickt wurde.
-- Pflichtangaben (Name, Anschrift, Steuernummer) prüft die App vor dem Erstellen,
-  ebenso die Prüfsumme der IBAN – ein Tippfehler landet so nicht auf der Rechnung.
-  Lange Namen und Adressen werden im PDF verkleinert, umbrochen oder gekürzt.
-  Die rechtliche Richtigkeit der Rechnung bleibt deine Verantwortung.
+Die Stammdaten sind von jedem Schritt aus erreichbar; nach dem Schließen geht
+es genau dort weiter.
 
-## Daten und Sicherung
+### Im Büro
 
-Gespeichert wird bei jeder Eingabe im `localStorage` dieses Browsers
-(Schlüssel `rechnung.v1`, der Entwurf der neuen Rechnung unter
-`rechnung.draft.v1`). Sind mehrere Tabs offen, übernimmt jeder sofort, was ein
-anderer gespeichert hat. Geht der Browserspeicher verloren (Cache leeren,
-anderes Gerät), sind auch die Rechnungen weg – deshalb unter *Stammdaten →
-Sicherung* ab und zu eine JSON-Datei herunterladen. Beim Einspielen wird die Datei
-streng geprüft; bei Fehlern bleibt alles unverändert.
+- **Rechnungen:** offen, erstellt, bezahlt, überfällig, storniert. PDF öffnen
+  oder teilen (immer das archivierte Original), Zahlung erfassen, stornieren
+  (auch „Stornieren und neu erstellen“).
+- **Statistik:** Umsatz je Monat nach Rechnungsdatum oder Zahlungseingang,
+  Umsatzsteuer je Quartal (Hilfe für die Voranmeldung), offene Beträge,
+  Stunden mit Helferanteil, Kunden, Tätigkeiten, Anteile Arbeit/Material.
+- **Sicherung:** siehe unten.
+
+## Steuerliches, kurz
+
+- Preise sind **netto**; die Umsatzsteuer wird je Steuersatz auf die Summe
+  gerechnet. Maßgeblich für Kleinunternehmer oder Regelbesteuerung ist das
+  **Leistungsdatum**. Fallen die Positionen einer Rechnung auf beide Seiten
+  eines Stichtags, bietet die App das Aufteilen an.
+- Bei Privatkunden stehen auf der Rechnung die Arbeits- und Fahrtkosten nach
+  § 35a EStG (mit dem Hinweis auf unbare Zahlung) und der Hinweis auf die
+  zweijährige Aufbewahrungspflicht.
+- Erstellte Rechnungen lassen sich nicht mehr ändern, nur stornieren. Die
+  Stornorechnung bekommt die nächste Nummer.
+- Das ist keine Steuerberatung; welcher Satz für welche Leistung gilt, klärt
+  im Zweifel die Steuerberatung.
+
+## Daten, Datenschutz und Sicherung
+
+- Alles liegt in der Browser-Datenbank dieses Geräts (IndexedDB `rechnung`),
+  mit einem Änderungsprotokoll, das ein späterer eigener Server (z. B.
+  Raspberry Pi) abgleichen kann. Daten der ersten Fassung (`rechnung.v1`)
+  werden beim ersten Start übernommen und bleiben als Rückfallkopie liegen.
+- **Sicherung nach dem Prinzip Gürtel und Hosenträger:** automatische
+  Zwischenstände (die letzten 30, mindestens stündlich bei Änderungen und
+  nach jeder Rechnung), archivierte Original-PDFs mit Prüfwert,
+  **verschlüsselte Sicherungsdatei** (`.rsich`, Passwort) zum Teilen in Cloud,
+  Mail oder auf einen USB-Stick, Erinnerung nach 7 bzw. 14 Tagen und
+  „Sicherung prüfen“, ohne etwas zu verändern. Beim Einspielen einer älteren
+  Sicherung bleiben danach erstellte Rechnungen samt PDF erhalten; eine
+  fremde Sicherung mit denselben Rechnungsnummern wird abgewiesen.
+- Auf dem **iPhone** die App zum Home-Bildschirm hinzufügen – sonst löscht
+  Safari die Daten nach 7 Tagen ohne Nutzung.
+- Kunden mit Rechnungen lassen sich nur sperren; gelöscht werden können sie
+  nach Ablauf der 8-jährigen Aufbewahrungsfrist. Je Kunde gibt es einen
+  Datenauszug. Vorlagen für Verzeichnis und Datenschutzhinweis:
+  [`DATENSCHUTZ.md`](DATENSCHUTZ.md).
 
 ## Aufbau
 
 ```
-index.html          Einstieg
-css/app.css         Gestaltung (Farben aus ../shared/css/ui.css)
-js/format.js        Zahlen, Beträge, Datum (deutsch)
-js/calc.js          Positionsbeträge und Summe in Cent
-js/model.js         Datenmodell, Rechnungsnummern, Prüfung vor dem Erstellen
-js/store.js         Speichern, Laden, Export/Import
-js/pdf.js           PDF-Layout (jsPDF wird übergeben)
-js/ui/              Ansichten: Neue Rechnung, Rechnungen, Stammdaten
-tests/              Unit-Tests (node --test)
-vendor/jspdf/       jsPDF 2.5.2 (unverändert, MIT)
+index.html, sw.js, manifest.webmanifest, icons/
+css/app.css          Büro und Grundgerüst (Farben aus ../shared/css/ui.css)
+css/baustelle.css    Design „Baustelle“ (groß, harter Kontrast)
+js/calc.js           Beträge, USt je Satz, Arbeitskosten
+js/taxmode.js        Besteuerung nach Stichtag
+js/model.js          Datenmodell, Helferzeilen, Nummern, Erstellen, Storno
+js/repo.js           IndexedDB mit Änderungsprotokoll (und Speicher-Variante)
+js/migrate.js        Übernahme der ersten Fassung
+js/pdf-model.js      Inhalt des PDFs (getestet), js/pdf.js zeichnet
+js/crypto.js, backup.js   Verschlüsselte Sicherung, Prüfen, Zwischenstände
+js/stats.js, privacy.js   Statistik, Sperren/Löschfristen/Datenauszug
+js/ui/               Oberfläche: baustelle/ (Führungsmodus), buero/
+*-legacy.js          Module der ersten Fassung, nur für die Übernahme
+vendor/              jsPDF (MIT), Noto Sans (OFL)
+tests/               Unit-Tests (node --test)
 ```
 
 Tests: `npm run test:rechnung` (oder `npm run check` für alles).
 
 ## Grenzen
 
-- Nur Kleinunternehmer ohne Umsatzsteuer. Ausweisen von 19 % / 7 % ist nicht
-  vorgesehen.
-- Nur Stundenabrechnung (Stunden × Satz), keine Pauschalen oder Material.
-- Kein Mahnwesen, keine E-Rechnung (XRechnung/ZUGFeRD). Nach meinem Kenntnisstand
-  sind Kleinunternehmer von der Pflicht ausgenommen, E-Rechnungen *auszustellen*
-  (empfangen müssen sie sie können) – bitte bei Bedarf mit der Steuerberatung
-  prüfen.
+- Kein eigener Server und kein Abgleich zwischen Geräten (geplant als eigenes
+  Projekt). Bis dahin ist die verschlüsselte Sicherungsdatei der Weg auf ein
+  anderes Gerät.
+- Keine Barzahlung/Kasse, keine Umkehr der Steuerschuld (§ 13b UStG), keine
+  E-Rechnung (XRechnung/ZUGFeRD), kein Mahnwesen, keine Angebote oder
+  Abschlagsrechnungen.

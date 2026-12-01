@@ -1,177 +1,169 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  buildInvoice, defaultRateFor, emptyCustomer, emptySender, emptyState, revenueByYear,
-  senderMissing, suggestNumber, validateDraft,
+  DEFAULT_COMPANY, buildCancellation, copyPositions, defaultsForKind, dueDate, emptyCustomer, helperPosition,
+  helperRate, invoiceState, issueInvoice, lastIssuedFor, newOpenInvoice, nextInvoiceNumber, positionFromEntry,
+  quantityStep, quickQuantities, serviceRange, validateIssue,
 } from '../js/model.js'
 
-/** Ein Zustand mit vollständigen Stammdaten und einem Kunden. */
-function readyState() {
-  const state = emptyState()
-  Object.assign(state.sender, {
-    name: 'Max Muster', street: 'Hauptstr. 1', zip: '12345', city: 'Musterstadt', taxNumber: '12/345/67890',
-  })
-  const customer = emptyCustomer()
-  Object.assign(customer, { id: 'k1', name: 'Beispiel GmbH', street: 'Weg 2', zip: '54321', city: 'Berlin' })
-  state.customers.push(customer)
-  return state
-}
+/** @typedef {import('../js/model.js').CatalogEntry} CatalogEntry */
+/** @type {CatalogEntry} */
+const hecke = { id: 'c1', kind: 'work', text: 'Heckenschnitt', unit: 'Std.', unitCents: 4500, vatRate: 19, labor: true, helperRateCents: null }
+/** @type {CatalogEntry} */
+const anfahrt = { id: 'c2', kind: 'travel', text: 'Anfahrt Pauschale', unit: 'psch.', unitCents: 2500, vatRate: 19, labor: true, helperRateCents: null }
 
-/**
- * @param {import('../js/model.js').AppState} state
- * @returns {import('../js/model.js').Customer} der erste Kunde
- */
-function customerOf(state) {
-  const customer = state.customers[0]
-  if (!customer) throw new Error('kein Kunde')
-  return customer
+const company = {
+  ...DEFAULT_COMPANY, name: 'Max Muster', street: 'Hauptstr. 1', zip: '12345', city: 'Musterstadt', taxNumber: '12/345',
+  iban: 'DE89 3704 0044 0532 0130 00',
+  taxPeriods: [{ from: '2026-01-01', mode: /** @type {const} */ ('small') }, { from: '2026-12-01', mode: /** @type {const} */ ('regular') }],
 }
+const customer = { ...emptyCustomer(), id: 'k1', name: 'Familie Berger', street: 'Gartenweg 4', zip: '79100', city: 'Freiburg' }
 
-/** @returns {import('../js/model.js').Draft} */
-function goodDraft() {
-  return {
-    number: '2026-001',
-    date: '2026-11-29',
-    serviceFrom: '2026-11-28',
-    serviceTo: '',
-    customerId: 'k1',
-    items: [{ text: 'Beratung', hours: 2, rateCents: 6500 }],
-  }
+function openInvoice() {
+  const inv = newOpenInvoice('k1')
+  inv.positions.push(positionFromEntry(hecke, 4, '2026-12-01'), positionFromEntry(anfahrt, 1, '2026-12-02'))
+  return inv
 }
+const ctx = { company, customer, invoices: [], issueDate: '2026-12-02', now: new Date('2026-12-02T18:00:00Z') }
 
-describe('suggestNumber', () => {
-  it('beginnt mit 001', () => {
-    assert.equal(suggestNumber([], '2026-11-29'), '2026-001')
+describe('Positionen', () => {
+  it('Helferzeile: eigener Text, Menge Anzahl × Stunden, gekoppelt', () => {
+    const own = positionFromEntry(hecke, 4, '2026-12-02')
+    const helper = helperPosition(own, 2, 3.5, 3500)
+    assert.deepEqual([helper.text, helper.quantity, helper.pairedWith, helper.labor, helper.unitCents], ['Heckenschnitt – Helfer', 7, own.id, true, 3500])
+    assert.deepEqual(helper.helper, { count: 2, hoursEach: 3.5 })
+    assert.equal(helperPosition(own, 3, 1 / 3, 3500).quantity, 1)
   })
-  it('zählt die höchste Nummer des Jahres hoch', () => {
-    const invoices = [{ number: '2026-001' }, { number: '2026-007' }, { number: '2025-099' }]
-    assert.equal(suggestNumber(invoices, '2026-11-29'), '2026-008')
-    assert.equal(suggestNumber(invoices, '2025-01-02'), '2025-100')
+  it('Helfer-Satz: eigener Satz der Tätigkeit, sonst der allgemeine', () => {
+    assert.equal(helperRate(hecke, { ...DEFAULT_COMPANY, helperRateCents: 3500 }), 3500)
+    assert.equal(helperRate({ ...hecke, helperRateCents: 3900 }, { ...DEFAULT_COMPANY, helperRateCents: 3500 }), 3900)
+    assert.equal(helperRate(null, { ...DEFAULT_COMPANY, helperRateCents: 3500 }), 3500)
   })
-  it('beginnt im neuen Jahr wieder bei 001', () => {
-    assert.equal(suggestNumber([{ number: '2026-012' }], '2027-01-03'), '2027-001')
+  it('copyPositions vergibt neue Kennungen und hängt Helferzeilen um', () => {
+    const own = positionFromEntry(hecke, 4, '2026-12-02')
+    const copies = copyPositions([own, helperPosition(own, 1, 4, 3500)], '2026-12-09')
+    assert.equal(copies[1]?.pairedWith, copies[0]?.id)
+    assert.notEqual(copies[0]?.id, own.id)
+    assert.equal(copies[0]?.date, '2026-12-09')
   })
-  it('nutzt die Startnummer, wenn es im Jahr noch nichts gibt', () => {
-    assert.equal(suggestNumber([], '2026-03-01', 12), '2026-012')
-    assert.equal(suggestNumber([{ number: '2026-015' }], '2026-03-01', 12), '2026-016')
+  it('Vorgaben je Art, Schrittweite und Schnellwahl', () => {
+    assert.deepEqual(defaultsForKind('work'), { unit: 'Std.', labor: true })
+    assert.deepEqual(defaultsForKind('travel'), { unit: 'psch.', labor: true })
+    assert.deepEqual(defaultsForKind('material'), { unit: 'Stück', labor: false })
+    assert.deepEqual(defaultsForKind('disposal'), { unit: 'm³', labor: false })
+    assert.equal(quantityStep('Std.'), 0.25)
+    assert.equal(quantityStep('m³'), 0.5)
+    assert.equal(quantityStep('Sack'), 1)
+    assert.deepEqual(quickQuantities('Std.'), [0.5, 1, 2, 4, 8])
+    assert.deepEqual(quickQuantities('km'), [10, 20, 35, 50])
+    assert.deepEqual(quickQuantities('m³'), [0.5, 1, 2, 3])
+    assert.deepEqual(quickQuantities('Stück'), [1, 2, 5, 10])
   })
-  it('ignoriert Nummern in anderem Format', () => {
-    assert.equal(suggestNumber([{ number: 'R-17' }, { number: '2026-abc' }], '2026-05-05'), '2026-001')
+  it('serviceRange liefert ersten und letzten Leistungstag', () => {
+    assert.deepEqual(serviceRange(openInvoice().positions), { from: '2026-12-01', to: '2026-12-02' })
+    assert.deepEqual(serviceRange([]), { from: '', to: '' })
   })
 })
 
-describe('senderMissing', () => {
-  it('nennt fehlende Pflichtangaben', () => {
-    assert.deepEqual(senderMissing(emptySender()), ['Name', 'Straße und Hausnummer', 'PLZ', 'Ort', 'Steuernummer'])
-    assert.deepEqual(senderMissing(readyState().sender), [])
-  })
-})
-
-describe('validateDraft', () => {
+describe('Rechnung erstellen', () => {
   it('lässt eine vollständige Rechnung durch', () => {
-    assert.deepEqual(validateDraft(goodDraft(), readyState()), [])
+    assert.deepEqual(validateIssue(openInvoice(), ctx), [])
   })
-  it('verlangt einen Kunden', () => {
-    const errors = validateDraft({ ...goodDraft(), customerId: '' }, readyState())
-    assert.ok(errors.some((e) => e.includes('Kunden')))
+  it('verlangt Aufteilen bei Leistungen beiderseits des Stichtags', () => {
+    const inv = newOpenInvoice('k1')
+    inv.positions.push(positionFromEntry(hecke, 2, '2026-11-30'), positionFromEntry(hecke, 2, '2026-12-01'))
+    assert.ok(validateIssue(inv, ctx).some((e) => e.includes('Stichtag')))
   })
-  it('verlangt Stammdaten des Absenders', () => {
-    const errors = validateDraft(goodDraft(), { ...readyState(), sender: emptySender() })
-    assert.ok(errors.some((e) => e.includes('Steuernummer')))
+  it('Rechnungsdatum nicht vor dem letzten Leistungsdatum', () => {
+    assert.ok(validateIssue(openInvoice(), { ...ctx, issueDate: '2026-12-01' }).some((e) => e.includes('Leistungsdatum')))
   })
-  it('weist doppelte Rechnungsnummern ab', () => {
-    const state = readyState()
-    state.invoices.push(buildInvoice(goodDraft(), state))
-    const errors = validateDraft(goodDraft(), state)
-    assert.ok(errors.some((e) => e.includes('gibt es schon')))
+  it('weist eine falsche IBAN ab', () => {
+    assert.ok(validateIssue(openInvoice(), { ...ctx, company: { ...company, iban: 'DE89 3704 0044 0532 0130 01' } }).some((e) => e.includes('IBAN')))
   })
-  it('prüft jede Position', () => {
-    const draft = { ...goodDraft(), items: [{ text: ' ', hours: null, rateCents: 0 }] }
-    const errors = validateDraft(draft, readyState())
-    assert.equal(errors.filter((e) => e.startsWith('Position 1')).length, 3)
+  it('verlangt Stammdaten, Kunde und Positionen', () => {
+    assert.ok(validateIssue(openInvoice(), { ...ctx, company: { ...company, taxNumber: '' } }).some((e) => e.includes('Steuernummer')))
+    assert.ok(validateIssue(openInvoice(), { ...ctx, customer: { ...customer, street: '' } }).some((e) => e.includes('Kunde')))
+    assert.ok(validateIssue(newOpenInvoice('k1'), ctx).some((e) => e.includes('mindestens eine Position')))
   })
-  it('verlangt mindestens eine Position', () => {
-    const errors = validateDraft({ ...goodDraft(), items: [] }, readyState())
-    assert.ok(errors.some((e) => e.includes('mindestens eine Position')))
+  it('erstellt mit Nummer, Steuerart nach Leistungsdatum, Kopien und Summen', () => {
+    const issued = issueInvoice(openInvoice(), ctx)
+    assert.deepEqual([issued.status, issued.number, issued.date, issued.taxMode, issued.totals?.gross], ['issued', '2026-001', '2026-12-02', 'regular', 24395])
+    assert.equal(issued.customer?.name, 'Familie Berger')
+    assert.equal(issued.company?.name, 'Max Muster')
+    assert.equal(issued.paymentDays, 14)
+    assert.equal(issueInvoice(openInvoice(), { ...ctx, customer: { ...customer, paymentDays: 30 } }).paymentDays, 30)
   })
-  it('weist eine IBAN mit falscher Prüfsumme ab, eine leere nicht', () => {
-    const state = readyState()
-    state.sender.iban = 'DE89 3704 0044 0532 0130 01'
-    assert.ok(validateDraft(goodDraft(), state).some((e) => e.includes('IBAN')))
-    state.sender.iban = 'DE89 3704 0044 0532 0130 00'
-    assert.deepEqual(validateDraft(goodDraft(), state), [])
-    state.sender.iban = ''
-    assert.deepEqual(validateDraft(goodDraft(), state), [])
+  it('wirft, statt eine unvollständige Rechnung zu erstellen', () => {
+    assert.throws(() => issueInvoice(newOpenInvoice('k1'), ctx), /mindestens eine Position/)
   })
-  it('prüft Daten und Zeitraum', () => {
-    const base = goodDraft()
-    assert.ok(validateDraft({ ...base, date: '2026-02-30' }, readyState()).length > 0)
-    assert.ok(validateDraft({ ...base, serviceFrom: '' }, readyState()).length > 0)
-    assert.ok(validateDraft({ ...base, serviceTo: '2026-11-01' }, readyState()).length > 0)
-    assert.deepEqual(validateDraft({ ...base, serviceTo: '2026-11-30' }, readyState()), [])
+  it('Kleinunternehmer-Zeitraum ergibt taxMode small', () => {
+    const inv = newOpenInvoice('k1')
+    inv.positions.push(positionFromEntry(hecke, 2, '2026-11-20'))
+    const issued = issueInvoice(inv, { ...ctx, issueDate: '2026-11-21' })
+    assert.deepEqual([issued.taxMode, issued.totals?.vat], ['small', 0])
   })
 })
 
-describe('buildInvoice', () => {
-  it('rechnet die Summe und kopiert Absender und Kunde', () => {
-    const state = readyState()
-    const invoice = buildInvoice(
-      { ...goodDraft(), items: [{ text: ' Beratung ', hours: 1.5, rateCents: 6500 }, { text: 'Doku', hours: 1, rateCents: 5000 }] },
-      state,
-      new Date('2026-11-29T10:00:00Z'),
-    )
-    assert.equal(invoice.totalCents, 9750 + 5000)
-    assert.equal(invoice.items[0]?.text, 'Beratung')
-    assert.equal(invoice.createdAt, '2026-11-29T10:00:00.000Z')
-    // Kopie: spätere Änderung am Stammsatz verändert die Rechnung nicht.
-    state.sender.name = 'Anderer Name'
-    customerOf(state).name = 'Andere Firma'
-    assert.equal(invoice.sender.name, 'Max Muster')
-    assert.equal(invoice.customer.name, 'Beispiel GmbH')
-  })
-  it('rundet Stunden auf zwei Stellen, damit die Tabelle nachrechenbar bleibt', () => {
-    const invoice = buildInvoice({ ...goodDraft(), items: [{ text: 'A', hours: 4 / 3, rateCents: 6500 }] }, readyState())
-    assert.equal(invoice.items[0]?.hours, 1.33)
-    assert.equal(invoice.totalCents, 8645)
-  })
-  it('nimmt das Zahlungsziel des Kunden, sonst das Standard-Ziel', () => {
-    const state = readyState()
-    assert.equal(buildInvoice(goodDraft(), state).paymentDays, 14)
-    customerOf(state).paymentDays = 30
-    assert.equal(buildInvoice(goodDraft(), state).paymentDays, 30)
-    customerOf(state).paymentDays = 0
-    assert.equal(buildInvoice(goodDraft(), state).paymentDays, 0)
+describe('Nummern', () => {
+  it('zählt nur erstellte Rechnungen des Jahres', () => {
+    const issued = issueInvoice(openInvoice(), ctx)
+    const open = { ...newOpenInvoice('k1'), number: null }
+    assert.equal(nextInvoiceNumber([issued, open], '2026-12-05', 1), '2026-002')
+    assert.equal(nextInvoiceNumber([issued], '2027-01-02', 1), '2027-001')
+    assert.equal(nextInvoiceNumber([], '2026-03-01', 12), '2026-012')
   })
 })
 
-describe('defaultRateFor', () => {
-  it('bevorzugt den festen Satz des Kunden', () => {
-    const state = readyState()
-    customerOf(state).rateCents = 7000
-    state.sender.defaultRateCents = 5000
-    assert.equal(defaultRateFor(state, 'k1'), 7000)
+describe('Storno und Zustand', () => {
+  const issued = issueInvoice(openInvoice(), ctx)
+  const storno = buildCancellation(issued, { company, invoices: [issued], issueDate: '2026-12-10', now: ctx.now })
+  it('Stornorechnung: nächste Nummer, Bezug, negative Beträge', () => {
+    assert.deepEqual([storno.number, storno.cancels, storno.taxMode, storno.totals?.gross, storno.status], ['2026-002', issued.id, 'regular', -24395, 'issued'])
+    assert.ok(storno.positions.every((p) => p.quantity < 0))
   })
-  it('nimmt sonst den Satz der letzten Rechnung an diesen Kunden', () => {
-    const state = readyState()
-    state.sender.defaultRateCents = 5000
-    state.invoices.push(buildInvoice(goodDraft(), state))
-    assert.equal(defaultRateFor(state, 'k1'), 6500)
+  it('Zustände werden abgeleitet', () => {
+    assert.equal(invoiceState(issued, [issued, storno], [], '2026-12-20'), 'cancelled')
+    assert.equal(invoiceState(storno, [issued, storno], [], '2026-12-20'), 'cancellation')
+    assert.equal(invoiceState(issued, [issued], [], '2026-12-10'), 'issued')
+    assert.equal(invoiceState(issued, [issued], [], '2026-12-31'), 'overdue')
+    assert.equal(invoiceState(issued, [issued], [{ id: 'z', invoiceId: issued.id, date: '2026-12-05', cents: 24395 }], '2026-12-31'), 'paid')
+    assert.equal(invoiceState(issued, [issued], [{ id: 'z', invoiceId: issued.id, date: '2026-12-05', cents: 10000 }], '2026-12-31'), 'overdue')
+    assert.equal(invoiceState(newOpenInvoice('k1'), [], [], '2026-12-31'), 'open')
   })
-  it('nimmt sonst den Standardsatz, sonst 0', () => {
-    const state = readyState()
-    assert.equal(defaultRateFor(state, 'k1'), 0)
-    state.sender.defaultRateCents = 5000
-    assert.equal(defaultRateFor(state, 'k1'), 5000)
+  it('eine Rechnung wird nur einmal storniert, eine Stornorechnung gar nicht', () => {
+    // Doppelklick oder ein zweiter Tab mit veralteten Daten
+    assert.throws(() => buildCancellation(issued, { company, invoices: [issued, storno], issueDate: '2026-12-11', now: ctx.now }), /schon storniert/)
+    assert.throws(() => buildCancellation(storno, { company, invoices: [issued, storno], issueDate: '2026-12-11', now: ctx.now }), /Stornorechnung/)
+    assert.throws(() => buildCancellation({ ...newOpenInvoice('k1') }, { company, invoices: [], issueDate: '2026-12-11', now: ctx.now }), /nicht erstellt/)
+  })
+  it('Storno einer Kleinunternehmer-Rechnung bleibt Kleinunternehmer', () => {
+    const inv = newOpenInvoice('k1')
+    inv.positions.push(positionFromEntry(hecke, 2, '2026-11-20'))
+    const small = issueInvoice(inv, { ...ctx, issueDate: '2026-11-21' })
+    assert.equal(buildCancellation(small, { company, invoices: [small], issueDate: '2026-12-15', now: ctx.now }).taxMode, 'small')
+  })
+  it('Fälligkeit und letzte Rechnung an einen Kunden', () => {
+    assert.equal(dueDate(issued), '2026-12-16')
+    assert.equal(lastIssuedFor('k1', [issued, storno]), null) // storniert
+    const other = issueInvoice(openInvoice(), { ...ctx, invoices: [issued, storno], issueDate: '2026-12-12' })
+    assert.equal(lastIssuedFor('k1', [issued, storno, other])?.id, other.id)
   })
 })
 
-describe('revenueByYear', () => {
-  it('summiert je Jahr, neueste zuerst', () => {
-    const rows = revenueByYear([
-      { date: '2025-12-30', totalCents: 1000 },
-      { date: '2026-01-02', totalCents: 2000 },
-      { date: '2026-05-05', totalCents: 500 },
-    ])
-    assert.deepEqual(rows, [{ year: '2026', cents: 2500 }, { year: '2025', cents: 1000 }])
+describe('Wie beim letzten Mal aus einer Kleinunternehmer-Rechnung', () => {
+  it('setzt den Steuersatz aus dem Katalog, sonst 19 %', async () => {
+    const { repeatPositions } = await import('../js/model.js')
+    const fromCatalog = { ...positionFromEntry(hecke, 2, '2026-10-01'), vatRate: 0 }
+    const free = { ...positionFromEntry(hecke, 1, '2026-10-01'), vatRate: 0, catalogId: null }
+    const last = { ...newOpenInvoice('k1'), status: /** @type {const} */ ('issued'), taxMode: /** @type {const} */ ('small'), positions: [fromCatalog, free] }
+    const copies = repeatPositions(last, [{ ...hecke, vatRate: 7 }], '2026-12-05')
+    assert.deepEqual(copies.map((p) => [p.vatRate, p.date]), [[7, '2026-12-05'], [19, '2026-12-05']])
+  })
+  it('lässt Sätze einer regulären Rechnung unverändert und übernimmt keine Storno-Mengen', async () => {
+    const { repeatPositions } = await import('../js/model.js')
+    const p = { ...positionFromEntry(hecke, 2, '2026-12-01'), vatRate: /** @type {0 | 7 | 19} */ (7) }
+    const neg = { ...positionFromEntry(hecke, -1, '2026-12-01') }
+    const last = { ...newOpenInvoice('k1'), status: /** @type {const} */ ('issued'), taxMode: /** @type {const} */ ('regular'), positions: [p, neg] }
+    assert.deepEqual(repeatPositions(last, [hecke], '2026-12-05').map((c) => c.vatRate), [7])
   })
 })

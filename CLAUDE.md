@@ -2,7 +2,7 @@
 
 Private Web-Projekte: `Travel-Map-Generator/`, `raum/` (Raumrechner),
 `poster/` (Musik-Poster-Generator), `bodennivel/` (Ausgleichsmassen-Rechner)
-und `rechnung/` (Rechnungs-PDFs für Kleinunternehmer). Übersicht und Aufbau: `README.md`.
+und `rechnung/` (Rechnungen mit Führungsmodus und Umsatzsteuer). Übersicht und Aufbau: `README.md`.
 Gemeinsamer Code: `shared/`.
 
 ## Regeln, die überall gelten
@@ -104,29 +104,35 @@ Umsetzungsplan daneben unter `plans/`. Fachlogik (`js/calc.js`, `grid.js`,
 
 ## Rechnung (`rechnung/`)
 
-Fachlogik (`js/format.js`, `calc.js`, `model.js`, `store.js`, `pdf.js`) ist
-DOM-frei und getestet; `js/ui/` zeichnet nur. Kein Service Worker.
+Entwurf: `docs/superpowers/specs/2026-11-29-rechnung-fuehrungsmodus-design.md`,
+Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
+`repo.js`, `migrate.js`, `pdf-model.js`, `crypto.js`, `backup.js`, `stats.js`,
+`privacy.js`) ist DOM-frei und getestet; `js/ui/` zeichnet nur (Baustelle in
+`ui/baustelle/`, Büro in `ui/buero/`, Ansichten-Verzeichnis `ui/views.js`).
 
-- **Beträge in Cent (ganze Zahlen), nie als Kommazahl.** Eingaben laufen über
-  `parseMoney`/`parseHours` (deutsches Komma), Felder sind
-  `type="text" inputmode="decimal"`. **Stunden haben höchstens zwei
-  Nachkommastellen** (`roundHours`): gerechnet wird mit dem Wert, der auf der
-  Rechnung steht, sonst lässt sich „1,33 × 65,00 €“ nicht nachrechnen.
-- **Mehrere Tabs:** Jeder Tab schreibt den ganzen Zustand zurück. `main.js`
-  übernimmt deshalb beim `storage`-Ereignis den Stand der anderen Tabs – nicht
-  entfernen, sonst überschreibt ein alter Tab neue Rechnungen.
-- Formular „Neue Rechnung“: Entwurf unter `rechnung.draft.v1` (`FormDraft`).
-  Nicht selbst geänderte Felder (`…Touched`) werden bei jedem Zeichnen neu aus
-  den Stammdaten vorbelegt (`syncDefaults`).
-- **Eine fertige Rechnung ist eine Momentaufnahme.** `Invoice` trägt Kopien von
-  Absender und Kunde; das erneute PDF wird nur aus ihr erzeugt, nie aus den
-  aktuellen Stammdaten. Rechnungsnummern (`JJJJ-NNN`) bleiben eindeutig und
-  fortlaufend; die Summe wird beim Laden neu gerechnet.
-- Speicher-Schlüssel `rechnung.v1`; Datenformat nur abwärtskompatibel ändern
-  (`parseState()` in `store.js`), Rechnungen im Import streng prüfen.
-- Nur Kleinunternehmer: keine Umsatzsteuer, Hinweis nach § 19 UStG aus den
-  Stammdaten. Umsatzsteuer-Ausweis wäre eine eigene, bewusste Erweiterung.
-- jsPDF (`vendor/jspdf/`, gleiche Version wie `poster/vendor/`) wird als
-  `<script>` geladen; `pdf.js` bekommt den Konstruktor übergeben. Typen:
-  `types/jspdf.d.ts`. Änderungen am Layout immer als PDF ansehen (Umlaute, €,
-  Seitenumbruch), kein Test ersetzt das.
+- **Beträge in Cent, Mengen höchstens zwei Nachkommastellen** (`roundHours`).
+  Preise sind **netto**; USt je Steuersatz auf die Summe (`invoiceTotals`).
+  Bildschirm und PDF rechnen mit derselben Funktion.
+- **Besteuerung per Stichtag** (`company.taxPeriods`, `taxModeAt`), maßgeblich
+  ist der letzte Leistungstag. Nie Umsatzsteuer auf einer
+  Kleinunternehmer-Rechnung ausweisen (§ 14c UStG).
+- **Erstellte Rechnungen sind unveränderbar** (`repo.apply` wirft
+  `ImmutableError`); Korrektur nur per Stornorechnung. „Storniert“ und
+  „bezahlt“ werden abgeleitet (`invoiceState`), nie gespeichert. Das PDF wird
+  beim Erstellen archiviert (`pdfs`, SHA-256) und danach nur noch aus dem
+  Archiv geöffnet, nie neu erzeugt.
+- **Datenablage IndexedDB `rechnung`** mit Änderungsprotokoll (`log`, lückenloses
+  `seq`) als Grundlage für einen späteren Pi-Abgleich. Alles über
+  `repo.apply`/`app.save` schreiben; Formularfelder mit `{ redraw: false }`.
+  Mehrere Tabs gleichen sich über `BroadcastChannel('rechnung')` ab.
+- **Altdaten:** `rechnung.v1`/`rechnung.draft.v1` im localStorage werden beim
+  ersten Start übernommen (`migrate.js`, `ui/import-legacy.js`) und nie
+  gelöscht. `legacy-store.js`, `model-legacy.js`, `calc-legacy.js`,
+  `pdf-legacy.js` bleiben dafür dauerhaft im Repo.
+- Sicherungen nur verschlüsselt (`crypto.js`, PBKDF2 600 000 + AES-GCM).
+  Kunden mit Rechnungen nur sperren, löschen erst nach 8 Jahren (`privacy.js`).
+- Service Worker: Präfix `pp-rechnung-`. **Bei jeder Dateiänderung die
+  `CACHE`-Version in `rechnung/sw.js` hochzählen** und neue Dateien in
+  `ASSETS` eintragen (`tests/sw.test.mjs` prüft das, auch Schriften).
+- PDF-Schrift Noto Sans unter `vendor/fonts/` (OFL); Layout-Änderungen immer
+  als PDF ansehen (Umlaute, „ı“, €, Seitenumbruch), kein Test ersetzt das.

@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "sender": {
+    "name": "Max Muster",
+    "street": "Hauptstraße 12",
+    "zip": "79100",
+    "city": "Freiburg",
+    "email": "max@muster.de",
+    "phone": "0171 1234567",
+    "taxNumber": "12/345/67890",
+    "iban": "DE89 3704 0044 0532 0130 00",
+    "bic": "COBADEFFXXX",
+    "bank": "Commerzbank",
+    "paymentDays": 14,
+    "startNumber": 1,
+    "defaultRateCents": 4500,
+    "intro": "Für meine Leistungen berechne ich Ihnen:",
+    "closing": "Vielen Dank.",
+    "taxNote": "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
+  },
+  "customers": [
+    {
+      "id": "k1",
+      "name": "Familie Berger",
+      "contact": "",
+      "street": "Gartenweg 4",
+      "zip": "79100",
+      "city": "Freiburg",
+      "customerNumber": "K-1",
+      "rateCents": null,
+      "paymentDays": null
+    },
+    {
+      "id": "k2",
+      "name": "Schmidt Immobilien GmbH",
+      "contact": "Frau Schmidt",
+      "street": "Rheinstraße 18",
+      "zip": "79104",
+      "city": "Freiburg",
+      "customerNumber": "",
+      "rateCents": 5200,
+      "paymentDays": 30
+    }
+  ],
+  "templates": [
+    {
+      "id": "t1",
+      "title": "Hecke",
+      "text": "Heckenschnitt"
+    }
+  ],
+  "invoices": [
+    {
+      "id": "r1",
+      "number": "2026-001",
+      "date": "2026-10-12",
+      "serviceFrom": "2026-10-10",
+      "serviceTo": "2026-10-12",
+      "sender": {
+        "name": "Max Muster",
+        "street": "Hauptstraße 12",
+        "zip": "79100",
+        "city": "Freiburg",
+        "email": "max@muster.de",
+        "phone": "0171 1234567",
+        "taxNumber": "12/345/67890",
+        "iban": "DE89 3704 0044 0532 0130 00",
+        "bic": "COBADEFFXXX",
+        "bank": "Commerzbank",
+        "paymentDays": 14,
+        "startNumber": 1,
+        "defaultRateCents": 4500,
+        "intro": "Für meine Leistungen berechne ich Ihnen:",
+        "closing": "Vielen Dank.",
+        "taxNote": "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
+      },
+      "customer": {
+        "id": "k1",
+        "name": "Familie Berger",
+        "contact": "",
+        "street": "Gartenweg 4",
+        "zip": "79100",
+        "city": "Freiburg",
+        "customerNumber": "K-1",
+        "rateCents": null,
+        "paymentDays": null
+      },
+      "items": [
+        {
+          "text": "Heckenschnitt",
+          "hours": 4,
+          "rateCents": 4500
+        },
+        {
+          "text": "Rasen mähen",
+          "hours": 2,
+          "rateCents": 4500
+        }
+      ],
+      "paymentDays": 14,
+      "totalCents": 27000,
+      "paidOn": "2026-10-20",
+      "createdAt": "2026-10-12T10:00:00.000Z"
+    },
+    {
+      "id": "r2",
+      "number": "2026-002",
+      "date": "2026-10-20",
+      "serviceFrom": "2026-10-19",
+      "serviceTo": "",
+      "sender": {
+        "name": "Max Muster",
+        "street": "Hauptstraße 12",
+        "zip": "79100",
+        "city": "Freiburg",
+        "email": "max@muster.de",
+        "phone": "0171 1234567",
+        "taxNumber": "12/345/67890",
+        "iban": "DE89 3704 0044 0532 0130 00",
+        "bic": "COBADEFFXXX",
+        "bank": "Commerzbank",
+        "paymentDays": 14,
+        "startNumber": 1,
+        "defaultRateCents": 4500,
+        "intro": "Für meine Leistungen berechne ich Ihnen:",
+        "closing": "Vielen Dank.",
+        "taxNote": "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
+      },
+      "customer": {
+        "id": "k2",
+        "name": "Schmidt Immobilien GmbH",
+        "contact": "Frau Schmidt",
+        "street": "Rheinstraße 18",
+        "zip": "79104",
+        "city": "Freiburg",
+        "customerNumber": "",
+        "rateCents": 5200,
+        "paymentDays": 30
+      },
+      "items": [
+        {
+          "text": "Pflasterarbeiten",
+          "hours": 8,
+          "rateCents": 5200
+        }
+      ],
+      "paymentDays": 30,
+      "totalCents": 41600,
+      "paidOn": "",
+      "createdAt": "2026-10-20T10:00:00.000Z"
+    },
+    {
+      "id": "r3",
+      "number": "2026-003",
+      "date": "2026-11-02",
+      "serviceFrom": "2026-11-02",
+      "serviceTo": "",
+      "sender": {
+        "name": "Max Muster",
+        "street": "Hauptstraße 12",
+        "zip": "79100",
+        "city": "Freiburg",
+        "email": "max@muster.de",
+        "phone": "0171 1234567",
+        "taxNumber": "12/345/67890",
+        "iban": "DE89 3704 0044 0532 0130 00",
+        "bic": "COBADEFFXXX",
+        "bank": "Commerzbank",
+        "paymentDays": 14,
+        "startNumber": 1,
+        "defaultRateCents": 4500,
+        "intro": "Für meine Leistungen berechne ich Ihnen:",
+        "closing": "Vielen Dank.",
+        "taxNote": "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
+      },
+      "customer": {
+        "id": "k9",
+        "name": "Herr Alt",
+        "contact": "",
+        "street": "Talweg 1",
+        "zip": "79117",
+        "city": "Freiburg",
+        "customerNumber": "",
+        "rateCents": null,
+        "paymentDays": null
+      },
+      "items": [
+        {
+          "text": "Beratung",
+          "hours": 1.333,
+          "rateCents": 6000
+        }
+      ],
+      "paymentDays": 14,
+      "totalCents": 7998,
+      "paidOn": "",
+      "createdAt": "2026-11-02T10:00:00.000Z"
+    }
+  ]
+}
