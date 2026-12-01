@@ -26,6 +26,9 @@ interface JsPdfDoc {
   getTextWidth(text: string): number
   setProperties(properties: { title?: string; subject?: string; author?: string; creator?: string }): JsPdfDoc
   output(type: 'blob'): Blob
+  output(type: 'arraybuffer'): ArrayBuffer
+  addFileToVFS(fileName: string, base64: string): JsPdfDoc
+  addFont(fileName: string, fontName: string, fontStyle: 'normal' | 'bold'): string
   save(fileName: string): JsPdfDoc
 }
 
