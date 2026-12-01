@@ -9,7 +9,7 @@ import { wireThemeToggle } from '../../shared/js/theme.js'
 import { reminderState, shouldSnapshot, takeSnapshot } from './backup.js'
 import { todayISO } from './format.js'
 import { newId } from './model.js'
-import { createMemoryRepo, openIndexedDbRepo } from './repo.js'
+import { ImmutableError, NumberTakenError, createMemoryRepo, openIndexedDbRepo } from './repo.js'
 import { createAppState } from './ui/app-state.js'
 import { el, openSheet, toast } from './ui/dom.js'
 import { importLegacy } from './ui/import-legacy.js'
@@ -36,6 +36,19 @@ function addBanner(text, kind = 'error') {
     kind === 'info' ? el('button', { class: 'btn small', type: 'button', onclick: () => box.remove() }, 'Verstanden') : null,
   )
   bannerBox.append(box)
+}
+
+let saveErrorShown = false
+/**
+ * Ein Schreibfehler bleibt als rotes Band stehen (einmal je Sitzung): Die
+ * letzte Eingabe fehlt vermutlich, Neuladen stellt die Verbindung wieder her.
+ * @param {unknown} error
+ */
+function reportSaveError(error) {
+  toast(`Nicht gespeichert: ${error instanceof Error ? error.message : String(error)}`)
+  if (saveErrorShown) return
+  saveErrorShown = true
+  addBanner('Etwas konnte nicht gespeichert werden – die letzte Eingabe fehlt vermutlich. Bitte die App neu laden und die Eingabe prüfen. Bleibt der Fehler, ist eventuell der Speicher voll: dann eine Sicherung erstellen.')
 }
 
 /** @returns {string} Kennung dieses Geräts, einmal erzeugt */
@@ -151,6 +164,19 @@ async function start() {
     persistent,
     redraw: () => void render(app),
     notify: (text, undo) => toast(text, undo ? { label: 'Rückgängig', run: () => void undo() } : undefined),
+    onError: (error) => {
+      // Fachliche Abweisungen zeigen die Aufrufer selbst.
+      if (error instanceof ImmutableError || error instanceof NumberTakenError) return
+      reportSaveError(error)
+    },
+  })
+  // Alles, was sonst unbemerkt scheitern würde, wenigstens melden.
+  addEventListener('unhandledrejection', (event) => {
+    if (event.reason instanceof ImmutableError || event.reason instanceof NumberTakenError) {
+      toast(event.reason.message)
+      return
+    }
+    reportSaveError(event.reason)
   })
 
   if (!app.data.app) {

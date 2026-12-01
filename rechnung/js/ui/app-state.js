@@ -47,6 +47,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {(changes: Change[], opts?: { redraw?: boolean, purge?: boolean }) => Promise<void>} save Schreiben; `redraw: false` beim Tippen in Formularfeldern (Fokus bleibt), `purge` nur fürs Löschen nach Fristablauf
  * @property {(text: string, undo?: () => Promise<void>) => void} notify
  * @property {() => void} redraw
+ * @property {() => void} close Tab-Abgleich beenden
  */
 
 /**
@@ -66,10 +67,13 @@ export async function loadData(repo) {
 }
 
 /**
- * @param {{ repo: Repo, persistent: boolean, redraw: () => void, notify: AppState['notify'], afterSave?: () => Promise<void> }} opts
+ * `onError` erfährt von jedem gescheiterten Schreibvorgang (Speicher voll,
+ * Datenbank-Verbindung gekappt), damit die Oberfläche ihn deutlich zeigt –
+ * sonst hielte man auf der Baustelle eine Position für gespeichert, die fehlt.
+ * @param {{ repo: Repo, persistent: boolean, redraw: () => void, notify: AppState['notify'], afterSave?: () => Promise<void>, onError?: (error: unknown) => void }} opts
  * @returns {Promise<AppState>}
  */
-export async function createAppState({ repo, persistent, redraw, notify, afterSave }) {
+export async function createAppState({ repo, persistent, redraw, notify, afterSave, onError }) {
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('rechnung')
   /** @type {AppState} */
   const app = {
@@ -81,7 +85,12 @@ export async function createAppState({ repo, persistent, redraw, notify, afterSa
     },
     async save(changes, opts = {}) {
       if (changes.length === 0) return
-      await repo.apply(changes, opts.purge ? { purge: true } : {})
+      try {
+        await repo.apply(changes, opts.purge ? { purge: true } : {})
+      } catch (error) {
+        onError?.(error)
+        throw error
+      }
       await app.reload()
       channel?.postMessage('changed')
       if (opts.redraw !== false) redraw()
@@ -89,6 +98,9 @@ export async function createAppState({ repo, persistent, redraw, notify, afterSa
     },
     notify,
     redraw,
+    close() {
+      channel?.close()
+    },
   }
   if (channel) {
     channel.onmessage = async () => {
