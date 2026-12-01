@@ -45,7 +45,7 @@ export function renderDayEnd(app, route) {
   root.append(...compact(
     bar(app, customer?.name ?? 'Rechnung', hash(id, 'rechnung')),
     el('p', { class: 'b-q' }, 'Rechnung abgeschlossen?'),
-    el('p', { class: 'muted' }, `${invoice.positions.length} Positionen · ${formatMoney(totals.gross)}${mode === 'regular' ? ' inkl. USt' : ''}`),
+    el('p', { class: 'muted' }, `${invoice.positions.length} ${invoice.positions.length === 1 ? 'Position' : 'Positionen'} · ${formatMoney(totals.gross)}${mode === 'regular' ? ' inkl. USt' : ''}`),
     invoice.positions.length === 0 ? el('p', { class: 'muted' }, 'Ohne Positionen gibt es noch nichts abzurechnen.') : null,
     el('button', { class: 'b-btn primary huge', type: 'button', disabled: invoice.positions.length === 0, onclick: () => { location.hash = hash(id, 'pruefen') } }, 'Ja, Rechnung erstellen'),
     el('button', {

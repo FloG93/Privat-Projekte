@@ -33,7 +33,7 @@ export function renderResume(app, route) {
       ...opens.map((i) =>
         el('a', { class: 'b-tile', href: routeHash({ area: 'baustelle', screen: 'rechnung', params: { id: i.id } }), style: 'text-decoration:none' },
           el('b', {}, i.title || 'Rechnung ohne Namen'),
-          el('span', {}, `Seit ${openSince(i)} · ${i.positions.length} Positionen · ${formatMoney(invoiceTotals(i.positions, modeFor(app, i)).gross)}`)),
+          el('span', {}, `Seit ${openSince(i)} · ${i.positions.length} ${i.positions.length === 1 ? 'Position' : 'Positionen'} · ${formatMoney(invoiceTotals(i.positions, modeFor(app, i)).gross)}`)),
       ),
     ),
     el('button', { class: 'b-btn', type: 'button', onclick: () => startInvoice(app, customer.id) }, 'Neue Rechnung beginnen'),

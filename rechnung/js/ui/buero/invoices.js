@@ -1,0 +1,198 @@
+/**
+ * Büro – Rechnungen: offene und erstellte Rechnungen mit Zustand, PDF aus
+ * dem Archiv, Teilen, Zahlung erfassen, Stornieren.
+ */
+
+import { invoiceTotals } from '../../calc.js'
+import { formatDate, formatMoney, isValidDate, moneyInput, parseMoney, todayISO } from '../../format.js'
+import { copyPositions, dueDate, invoiceState, newId, newOpenInvoice, paidCents } from '../../model.js'
+import { modeFor, openSince } from '../baustelle/common.js'
+import { compact, el } from '../dom.js'
+import { cancelAndArchive } from '../issue.js'
+import { routeHash } from '../router.js'
+import { openPdf, pdfBlob, pdfFileName, shareFile } from '../share.js'
+import { officeTabs } from './common.js'
+
+/** @typedef {import('../app-state.js').AppState} AppState */
+/** @typedef {import('../../model.js').Invoice} Invoice */
+
+/** @type {{ filter: 'alle' | 'offen' | 'unbezahlt' | 'bezahlt', year: string }} */
+const view = { filter: 'alle', year: todayISO().slice(0, 4) }
+
+/**
+ * @param {AppState} app
+ * @param {Invoice} invoice
+ * @returns {{ label: string, cls: string }}
+ */
+function statusOf(app, invoice) {
+  const state = invoiceState(invoice, app.data.invoices, app.data.payments, todayISO())
+  const original = invoice.cancels ? app.data.invoices.find((i) => i.id === invoice.cancels) : null
+  const small = invoice.taxMode === 'small' ? ' · Kleinunternehmer' : ''
+  switch (state) {
+    case 'paid': {
+      const last = app.data.payments.filter((p) => p.invoiceId === invoice.id).map((p) => p.date).sort().pop() ?? ''
+      return { label: `bezahlt ${formatDate(last)}${small}`, cls: 'paid' }
+    }
+    case 'overdue':
+      return { label: `überfällig seit ${formatDate(dueDate(invoice))}${small}`, cls: 'late' }
+    case 'cancelled':
+      return { label: `storniert${small}`, cls: 'cancel' }
+    case 'cancellation':
+      return { label: `Storno zu ${original?.number ?? ''}`, cls: 'open' }
+    default:
+      return { label: `erstellt, fällig am ${formatDate(dueDate(invoice))}${small}`, cls: 'open' }
+  }
+}
+
+/**
+ * @param {AppState} app
+ * @param {Invoice} invoice
+ * @param {HTMLElement} slot
+ */
+function paymentForm(app, invoice, slot) {
+  const rest = (invoice.totals?.gross ?? 0) - paidCents(invoice.id, app.data.payments)
+  const date = el('input', { type: 'date', value: todayISO(), 'aria-label': 'Bezahlt am' })
+  const amount = el('input', { type: 'text', inputmode: 'decimal', value: moneyInput(Math.max(rest, 0)), 'aria-label': 'Betrag' })
+  const error = el('small', { class: 'pay-error', 'aria-live': 'polite' })
+  slot.replaceChildren(
+    el(
+      'div',
+      { class: 'pay-form stack' },
+      el('div', { class: 'fields' }, el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Bezahlt am'), date), el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Betrag (€)'), amount)),
+      error,
+      el('div', { class: 'row' },
+        el('button', {
+          class: 'btn small primary',
+          type: 'button',
+          onclick: async () => {
+            const cents = parseMoney(amount.value)
+            if (!isValidDate(date.value) || cents === null || cents === 0) {
+              error.textContent = 'Bitte Datum und Betrag eintragen.'
+              return
+            }
+            await app.save([{ store: 'payments', op: 'put', record: { id: newId(), invoiceId: invoice.id, date: date.value, cents } }])
+          },
+        }, 'Speichern'),
+        el('button', { class: 'btn small', type: 'button', onclick: () => slot.replaceChildren() }, 'Abbrechen')),
+    ),
+  )
+}
+
+/**
+ * @param {AppState} app
+ * @param {Invoice} invoice
+ * @param {HTMLElement} slot
+ */
+function cancelForm(app, invoice, slot) {
+  const busy = el('span', { class: 'muted' })
+  /** @param {boolean} recreate */
+  const run = async (recreate) => {
+    busy.textContent = 'Wird erstellt …'
+    try {
+      await cancelAndArchive(app, invoice, todayISO())
+      if (recreate) {
+        const open = { ...newOpenInvoice(invoice.customerId, `Korrektur zu ${invoice.number}`), positions: copyPositions(invoice.positions, todayISO()).map((p, i) => ({ ...p, date: invoice.positions[i]?.date ?? p.date })) }
+        await app.save([{ store: 'invoices', op: 'put', record: open }])
+        location.hash = routeHash({ area: 'baustelle', screen: 'rechnung', params: { id: open.id } })
+      }
+    } catch (error) {
+      busy.textContent = `Nicht storniert: ${error instanceof Error ? error.message : String(error)}`
+    }
+  }
+  slot.replaceChildren(
+    el(
+      'div',
+      { class: 'card error stack' },
+      el('span', {}, `Rechnung ${invoice.number} stornieren? Es entsteht eine Stornorechnung mit der nächsten Nummer und negativen Beträgen. Das Original bleibt unverändert erhalten.`),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn small', type: 'button', onclick: () => run(false) }, 'Nur stornieren'),
+        el('button', { class: 'btn small primary', type: 'button', onclick: () => run(true) }, 'Stornieren und neu erstellen'),
+        el('button', { class: 'btn small', type: 'button', onclick: () => slot.replaceChildren() }, 'Abbrechen')),
+      busy,
+    ),
+  )
+}
+
+/**
+ * @param {AppState} app
+ * @returns {HTMLElement}
+ */
+export function renderOfficeInvoices(app) {
+  const { invoices } = app.data
+  const root = el('section', { class: 'view' })
+  const draw = () => {
+    const years = [...new Set([todayISO().slice(0, 4), ...invoices.filter((i) => i.date).map((i) => (i.date ?? '').slice(0, 4))])].sort().reverse()
+    const open = invoices.filter((i) => i.status === 'open')
+    const issued = invoices
+      .filter((i) => i.status === 'issued' && (i.date ?? '').startsWith(view.year))
+      .filter((i) => {
+        const state = invoiceState(i, invoices, app.data.payments, todayISO())
+        if (view.filter === 'unbezahlt') return state === 'issued' || state === 'overdue'
+        if (view.filter === 'bezahlt') return state === 'paid'
+        return view.filter === 'alle'
+      })
+      .sort((a, b) => (b.number ?? '').localeCompare(a.number ?? '', 'de', { numeric: true }))
+
+    const openCards = open.map((i) => {
+      const customer = app.data.customers.find((c) => c.id === i.customerId)
+      const slot = el('div')
+      return el(
+        'div',
+        { class: 'card invoice' },
+        el('div', { class: 'invoice-head' }, el('strong', {}, `${customer?.name ?? 'Kunde'}${i.title ? ` · ${i.title}` : ''}`), el('span', { class: 'amount' }, formatMoney(invoiceTotals(i.positions, modeFor(app, i)).gross))),
+        el('span', { class: 'status open' }, `offen seit ${openSince(i)} · ${i.positions.length} ${i.positions.length === 1 ? 'Position' : 'Positionen'}`),
+        el('div', { class: 'invoice-actions' },
+          el('a', { class: 'btn small', href: routeHash({ area: 'baustelle', screen: 'rechnung', params: { id: i.id } }) }, 'Fortsetzen'),
+          el('button', {
+            class: 'btn small danger',
+            type: 'button',
+            onclick: () => slot.replaceChildren(el('div', { class: 'card error stack' }, el('span', {}, 'Diese offene Rechnung mit allen Positionen löschen?'),
+              el('div', { class: 'row' },
+                el('button', { class: 'btn small danger', type: 'button', onclick: () => app.save([{ store: 'invoices', op: 'delete', id: i.id }]) }, 'Löschen'),
+                el('button', { class: 'btn small', type: 'button', onclick: () => slot.replaceChildren() }, 'Abbrechen')))),
+          }, 'Löschen')),
+        slot,
+      )
+    })
+
+    const issuedCards = issued.map((i) => {
+      const status = statusOf(app, i)
+      const state = invoiceState(i, invoices, app.data.payments, todayISO())
+      const slot = el('div')
+      const pdfRecord = async () => (i.pdfId ? app.repo.get('pdfs', i.pdfId) : null)
+      return el(
+        'div',
+        { class: 'card invoice' },
+        el('div', { class: 'invoice-head' }, el('strong', {}, i.number ?? ''), el('span', { class: 'amount' }, formatMoney(i.totals?.gross ?? 0))),
+        el('div', { class: 'muted' }, `${i.customer?.name ?? ''} · ${formatDate(i.date ?? '')}`),
+        el('span', { class: `status ${status.cls}` }, status.label),
+        el('div', { class: 'invoice-actions' },
+          ...compact(
+            el('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await pdfRecord(); if (r) openPdf(pdfBlob(r)) } }, 'PDF'),
+            el('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await pdfRecord(); if (r) await shareFile(pdfBlob(r), pdfFileName(i)) } }, 'Teilen'),
+            state === 'issued' || state === 'overdue' ? el('button', { class: 'btn small', type: 'button', onclick: () => paymentForm(app, i, slot) }, 'Zahlung erfassen') : null,
+            state === 'paid' ? el('button', { class: 'btn small', type: 'button', onclick: () => app.save(app.data.payments.filter((p) => p.invoiceId === i.id).map((p) => ({ store: 'payments', op: 'delete', id: p.id }))) }, 'Zahlung zurücknehmen') : null,
+            state !== 'cancelled' && state !== 'cancellation' ? el('button', { class: 'btn small danger', type: 'button', onclick: () => cancelForm(app, i, slot) }, 'Stornieren') : null,
+          )),
+        slot,
+      )
+    })
+
+    const filters = /** @type {const} */ ([['alle', 'Alle'], ['offen', 'Offen'], ['unbezahlt', 'Unbezahlt'], ['bezahlt', 'Bezahlt']])
+    const yearSelect = el('select', { 'aria-label': 'Jahr' }, ...years.map((y) => el('option', { value: y }, y)))
+    yearSelect.value = view.year
+    yearSelect.addEventListener('change', () => { view.year = yearSelect.value; draw() })
+    root.replaceChildren(...compact(
+      officeTabs('rechnungen'),
+      el('h1', {}, 'Rechnungen'),
+      el('div', { class: 'row' },
+        el('div', { class: 'chips', role: 'group', 'aria-label': 'Filter' }, ...filters.map(([value, label]) =>
+          el('button', { class: 'chip', type: 'button', 'aria-pressed': String(view.filter === value), onclick: () => { view.filter = value; draw() } }, label))),
+        yearSelect),
+      view.filter === 'alle' || view.filter === 'offen' ? (openCards.length > 0 ? el('div', { class: 'stack' }, el('h2', {}, 'Offen'), ...openCards) : null) : null,
+      view.filter !== 'offen' ? el('div', { class: 'stack' }, el('h2', {}, `Erstellt ${view.year}`), ...(issuedCards.length > 0 ? issuedCards : [el('p', { class: 'muted' }, 'Keine Rechnungen für diese Auswahl.')])) : null,
+    ))
+  }
+  draw()
+  return root
+}

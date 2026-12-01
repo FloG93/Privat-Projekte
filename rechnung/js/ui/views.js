@@ -10,6 +10,7 @@ import { openPositionEdit } from './baustelle/position-edit.js'
 import { renderAmount, renderFree, renderHelper, renderKind, renderPick } from './baustelle/position-steps.js'
 import { renderResume } from './baustelle/resume.js'
 import { renderCustomerNew, renderStart } from './baustelle/start.js'
+import { renderOfficeInvoices } from './buero/invoices.js'
 import { el } from './dom.js'
 
 /** @typedef {import('./app-state.js').AppState} AppState */
@@ -39,7 +40,7 @@ export const VIEWS = {
   'baustelle/abschluss': (app, route) => renderDayEnd(app, route),
   'baustelle/pruefen': (app, route) => renderReview(app, route),
   'baustelle/fertig': (app, route) => renderDone(app, route),
-  'buero/rechnungen': placeholder('Rechnungen'),
+  'buero/rechnungen': (app) => renderOfficeInvoices(app),
   'buero/statistik': placeholder('Statistik'),
   'buero/stammdaten': placeholder('Stammdaten'),
   'buero/sicherung': placeholder('Sicherung'),
