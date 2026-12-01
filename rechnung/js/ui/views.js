@@ -10,6 +10,7 @@ import { openPositionEdit } from './baustelle/position-edit.js'
 import { renderAmount, renderFree, renderHelper, renderKind, renderPick } from './baustelle/position-steps.js'
 import { renderResume } from './baustelle/resume.js'
 import { renderCustomerNew, renderStart } from './baustelle/start.js'
+import { renderOfficeBackup } from './buero/backup.js'
 import { renderOfficeInvoices } from './buero/invoices.js'
 import { renderOfficeMaster } from './buero/master.js'
 import { renderOfficeStats } from './buero/stats.js'
@@ -45,7 +46,7 @@ export const VIEWS = {
   'buero/rechnungen': (app) => renderOfficeInvoices(app),
   'buero/statistik': (app) => renderOfficeStats(app),
   'buero/stammdaten': (app, route) => renderOfficeMaster(app, route),
-  'buero/sicherung': placeholder('Sicherung'),
+  'buero/sicherung': (app) => renderOfficeBackup(app),
 }
 
 setPositionEditHandler(openPositionEdit)

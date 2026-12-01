@@ -6,6 +6,7 @@
  */
 
 import { wireThemeToggle } from '../../shared/js/theme.js'
+import { reminderState, shouldSnapshot, takeSnapshot } from './backup.js'
 import { todayISO } from './format.js'
 import { newId } from './model.js'
 import { createMemoryRepo, openIndexedDbRepo } from './repo.js'
@@ -68,6 +69,7 @@ async function render(app) {
   const token = ++renderToken
   const route = parseRoute(location.hash)
   document.documentElement.dataset['area'] = route.area
+  document.documentElement.dataset['backupDue'] = String(reminderState(app.data.app?.lastBackupAt ?? null, todayISO()) !== 'ok')
   nav.replaceChildren(
     el('a', { href: '#/baustelle', ...(route.area === 'baustelle' ? { 'aria-current': 'page' } : {}) }, 'Baustelle'),
     el('a', { href: '#/buero', ...(route.area === 'buero' ? { 'aria-current': 'page' } : {}) }, 'Büro'),
@@ -124,8 +126,26 @@ async function start() {
     repo = createMemoryRepo({ deviceId: id })
     addBanner('Achtung: In diesem Browser können keine Daten gespeichert werden (privates Fenster oder gesperrte Website-Daten). Alles, was du jetzt eingibst, ist beim Schließen weg.')
   }
+  let snapshotting = false
+  /**
+   * Nach jeder Änderung: höchstens stündlich ein Zwischenstand.
+   * @param {AppState} state
+   */
+  const afterSave = async (state) => {
+    if (snapshotting) return
+    const now = new Date()
+    if (!shouldSnapshot(state.data.app?.lastSnapshotAt ?? null, now.toISOString(), now)) return
+    snapshotting = true
+    try {
+      await takeSnapshot(state.repo, 'stündlich', now)
+      await state.save([{ store: 'settings', op: 'put', record: { ...state.data.app, id: 'app', lastSnapshotAt: now.toISOString() } }], { redraw: false })
+    } finally {
+      snapshotting = false
+    }
+  }
   /** @type {AppState} */
   const app = await createAppState({
+    afterSave: () => afterSave(app),
     repo,
     persistent,
     redraw: () => void render(app),

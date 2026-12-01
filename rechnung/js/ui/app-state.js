@@ -66,10 +66,10 @@ export async function loadData(repo) {
 }
 
 /**
- * @param {{ repo: Repo, persistent: boolean, redraw: () => void, notify: AppState['notify'] }} opts
+ * @param {{ repo: Repo, persistent: boolean, redraw: () => void, notify: AppState['notify'], afterSave?: () => Promise<void> }} opts
  * @returns {Promise<AppState>}
  */
-export async function createAppState({ repo, persistent, redraw, notify }) {
+export async function createAppState({ repo, persistent, redraw, notify, afterSave }) {
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('rechnung')
   /** @type {AppState} */
   const app = {
@@ -85,6 +85,7 @@ export async function createAppState({ repo, persistent, redraw, notify }) {
       await app.reload()
       channel?.postMessage('changed')
       if (opts.redraw !== false) redraw()
+      await afterSave?.()
     },
     notify,
     redraw,

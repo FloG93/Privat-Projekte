@@ -10,13 +10,14 @@ import { routeHash } from '../router.js'
  * @returns {HTMLElement}
  */
 export function officeTabs(active) {
+  const due = document.documentElement.dataset['backupDue'] === 'true'
   /** @type {[string, string, Record<string, string>][]} */
   const tabs = [['rechnungen', 'Rechnungen', {}], ['statistik', 'Statistik', {}], ['stammdaten', 'Stammdaten', { tab: 'firma' }], ['sicherung', 'Sicherung', {}]]
   return el(
     'nav',
     { class: 'office-tabs', 'aria-label': 'Büro' },
     ...tabs.map(([screen, label, params]) =>
-      el('a', { href: routeHash({ area: 'buero', screen, params }), ...(screen === active ? { 'aria-current': 'page' } : {}) }, label),
+      el('a', { href: routeHash({ area: 'buero', screen, params }), ...(screen === active ? { 'aria-current': 'page' } : {}) }, label, screen === 'sicherung' && due ? el('span', { class: 'dot', 'aria-label': 'Sicherung fällig' }) : null),
     ),
   )
 }

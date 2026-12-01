@@ -652,3 +652,24 @@ details.card > summary {
   border-radius: 0.2rem;
   margin-right: 0.3rem;
 }
+.ok-line {
+  color: var(--ok);
+  font-weight: 600;
+}
+.banner.warn {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, var(--card));
+}
+.banner.error {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 10%, var(--card));
+}
+.dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.35rem;
+  border-radius: 50%;
+  background: var(--bad);
+  vertical-align: middle;
+}

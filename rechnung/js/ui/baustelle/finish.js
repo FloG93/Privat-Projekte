@@ -173,7 +173,7 @@ export async function renderDone(app, route) {
     'div',
     { class: 'b-card' },
     el('b', {}, 'Jetzt sichern?'),
-    el('span', { class: 'muted' }, days === null ? 'Es gibt noch keine Sicherung.' : `Letzte Sicherung vor ${days} ${days === 1 ? 'Tag' : 'Tagen'}.`),
+    el('span', { class: 'muted' }, days === null ? 'Es gibt noch keine Sicherung.' : days <= 0 ? 'Letzte Sicherung heute.' : `Letzte Sicherung vor ${days} ${days === 1 ? 'Tag' : 'Tagen'}.`),
     el('span', { class: 'muted' }, 'Die verschlüsselte Sicherungsdatei kannst du in die Cloud, per Mail oder auf einen USB-Stick legen.'),
     el('div', { class: 'b-tiles two' },
       linkButton(routeHash({ area: 'buero', screen: 'sicherung', params: {} }), 'Jetzt sichern', 'b-btn'),
