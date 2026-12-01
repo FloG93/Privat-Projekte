@@ -4,6 +4,7 @@
  * (oder ein Versprechen darauf).
  */
 
+import { renderDayEnd, renderDone, renderReview } from './baustelle/finish.js'
 import { renderInvoice, setPositionEditHandler } from './baustelle/invoice.js'
 import { openPositionEdit } from './baustelle/position-edit.js'
 import { renderAmount, renderFree, renderHelper, renderKind, renderPick } from './baustelle/position-steps.js'
@@ -35,6 +36,9 @@ export const VIEWS = {
   'baustelle/neu': (app, route) => renderFree(app, route),
   'baustelle/menge': (app, route) => renderAmount(app, route),
   'baustelle/helfer': (app, route) => renderHelper(app, route),
+  'baustelle/abschluss': (app, route) => renderDayEnd(app, route),
+  'baustelle/pruefen': (app, route) => renderReview(app, route),
+  'baustelle/fertig': (app, route) => renderDone(app, route),
   'buero/rechnungen': placeholder('Rechnungen'),
   'buero/statistik': placeholder('Statistik'),
   'buero/stammdaten': placeholder('Stammdaten'),

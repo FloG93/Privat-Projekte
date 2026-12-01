@@ -175,3 +175,13 @@ export function toast(text, undo, ms = 8000) {
     box.hidden = true
   }, ms)
 }
+
+/**
+ * Lässt leere Einträge weg – für `append` und `replaceChildren`, die kein
+ * `null` annehmen.
+ * @param {...(Node | string | null | false | undefined)} items
+ * @returns {(Node | string)[]}
+ */
+export function compact(...items) {
+  return /** @type {(Node | string)[]} */ (items.filter((item) => item !== null && item !== false && item !== undefined))
+}
