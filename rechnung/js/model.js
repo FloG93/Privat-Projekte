@@ -8,7 +8,7 @@
  * verschickt wurde.
  */
 
-import { totalCents } from './calc.js'
+import { totalCents } from './calc-legacy.js'
 import { isValidDate, isValidIban, roundHours } from './format.js'
 
 /**
@@ -62,7 +62,7 @@ import { isValidDate, isValidIban, roundHours } from './format.js'
  * @property {string} serviceTo Ende des Zeitraums, leer = nur ein Tag
  * @property {Sender} sender Kopie zum Zeitpunkt der Rechnung
  * @property {Customer} customer Kopie zum Zeitpunkt der Rechnung
- * @property {import('./calc.js').Item[]} items
+ * @property {import('./calc-legacy.js').Item[]} items
  * @property {number} paymentDays
  * @property {number} totalCents
  * @property {string} paidOn Zahlungseingang, JJJJ-MM-TT, leer = offen

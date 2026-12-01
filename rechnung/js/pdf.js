@@ -9,7 +9,7 @@
  * importiert – so lässt sich die Datei ohne Browser laden.
  */
 
-import { lineCents, totalCents } from './calc.js'
+import { lineCents, totalCents } from './calc-legacy.js'
 import { addDays, daysText, formatDate, formatHours, formatIban, formatMoney } from './format.js'
 
 /** @typedef {import('./model.js').Invoice} Invoice */

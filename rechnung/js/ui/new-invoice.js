@@ -12,7 +12,7 @@
  * Stammdaten vorbelegt – sonst blieben Vorgaben vom ersten Besuch hängen.
  */
 
-import { lineCents, totalCents } from '../calc.js'
+import { lineCents, totalCents } from '../calc-legacy.js'
 import { formatHours, formatMoney, moneyInput, parseHours, parseMoney, todayISO } from '../format.js'
 import { buildInvoice, defaultRateFor, senderMissing, suggestNumber, validateDraft } from '../model.js'
 import { createInvoicePdf, invoiceFileName } from '../pdf.js'

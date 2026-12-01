@@ -10,7 +10,7 @@
  * Vorgabewert in `parseState`), sonst verlieren Nutzer ihre Rechnungen.
  */
 
-import { totalCents } from './calc.js'
+import { totalCents } from './calc-legacy.js'
 import { isValidDate } from './format.js'
 import { emptyCustomer, emptySender, emptyState } from './model.js'
 
