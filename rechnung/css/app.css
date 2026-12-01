@@ -594,3 +594,61 @@ details.card > summary {
   font-weight: 600;
   min-height: 2rem;
 }
+
+/* Statistik ------------------------------------------------------------------- */
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+.kpi {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--card);
+}
+.kpi b {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+.kpi span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.kpi.warn {
+  border-color: var(--bad);
+}
+.chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart text {
+  fill: var(--text-muted);
+  font-size: 10px;
+  font-family: inherit;
+}
+.split {
+  display: flex;
+  height: 0.9rem;
+  border-radius: 0.45rem;
+  overflow: hidden;
+  background: var(--chip);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.legend i {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 0.2rem;
+  margin-right: 0.3rem;
+}

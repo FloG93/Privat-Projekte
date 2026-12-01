@@ -12,6 +12,7 @@ import { renderResume } from './baustelle/resume.js'
 import { renderCustomerNew, renderStart } from './baustelle/start.js'
 import { renderOfficeInvoices } from './buero/invoices.js'
 import { renderOfficeMaster } from './buero/master.js'
+import { renderOfficeStats } from './buero/stats.js'
 import { el } from './dom.js'
 
 /** @typedef {import('./app-state.js').AppState} AppState */
@@ -42,7 +43,7 @@ export const VIEWS = {
   'baustelle/pruefen': (app, route) => renderReview(app, route),
   'baustelle/fertig': (app, route) => renderDone(app, route),
   'buero/rechnungen': (app) => renderOfficeInvoices(app),
-  'buero/statistik': placeholder('Statistik'),
+  'buero/statistik': (app) => renderOfficeStats(app),
   'buero/stammdaten': (app, route) => renderOfficeMaster(app, route),
   'buero/sicherung': placeholder('Sicherung'),
 }
