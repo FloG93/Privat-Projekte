@@ -5,7 +5,7 @@
  */
 
 import { formatIban, isValidIban, moneyInput, parseMoney, parseNum } from '../format.js'
-import { emptyCustomer, newId } from '../model.js'
+import { emptyCustomer, newId } from '../model-legacy.js'
 import { exportJson, importJson } from '../store.js'
 import { downloadBlob, el, field, textArea, textInput } from './dom.js'
 

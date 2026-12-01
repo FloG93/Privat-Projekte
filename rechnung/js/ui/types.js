@@ -1,7 +1,7 @@
 /**
  * Gemeinsame Typen der Ansichten.
  *
- * @typedef {import('../model.js').AppState} AppState
+ * @typedef {import('../model-legacy.js').AppState} AppState
  *
  * @typedef {object} Ctx
  * @property {AppState} state Der Zustand; Ansichten ändern ihn direkt …

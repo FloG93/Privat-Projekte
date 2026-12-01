@@ -4,12 +4,12 @@
  */
 
 import { formatDate, formatMoney, isValidDate, todayISO } from '../format.js'
-import { revenueByYear } from '../model.js'
+import { revenueByYear } from '../model-legacy.js'
 import { createInvoicePdf, dueDate, invoiceFileName } from '../pdf.js'
 import { el, jsPdf } from './dom.js'
 
 /** @typedef {import('./types.js').Ctx} Ctx */
-/** @typedef {import('../model.js').Invoice} Invoice */
+/** @typedef {import('../model-legacy.js').Invoice} Invoice */
 
 /**
  * @param {Invoice} invoice

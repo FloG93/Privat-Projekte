@@ -1,114 +1,138 @@
 /**
- * Datenmodell der Rechnungs-App: Typen, Startwerte, Rechnungsnummern und die
- * Prüfung vor dem Erstellen. Kein DOM, kein Speicher – alles testbar.
+ * Datenmodell: Firma, Kunden, Tätigkeitskatalog, Positionen, Rechnungen,
+ * Zahlungen – und die reinen Regeln dazwischen (Helferzeilen, Nummern,
+ * Prüfen, Erstellen, Storno, Zustand). Kein DOM, kein Speicher.
  *
- * Eine fertige Rechnung (`Invoice`) trägt eine **Kopie** von Absender und
- * Kunde. Ändert sich später eine Adresse oder die Bankverbindung, bleibt die
- * alte Rechnung beim erneuten Herunterladen trotzdem genau so, wie sie
- * verschickt wurde.
+ * Eine erstellte Rechnung (`status: 'issued'`) ist eine Momentaufnahme mit
+ * Kopien von Firma und Kunde und wird nie mehr geändert. „Storniert“ ist kein
+ * gespeicherter Zustand, sondern ergibt sich daraus, dass es eine
+ * Stornorechnung mit `cancels === original.id` gibt; „bezahlt“ ergibt sich aus
+ * den Zahlungen.
  */
 
-import { totalCents } from './calc-legacy.js'
-import { isValidDate, isValidIban, roundHours } from './format.js'
+import { invoiceTotals } from './calc.js'
+import { addDays, isValidDate, isValidIban, roundHours } from './format.js'
+import { needsSplit, taxModeAt } from './taxmode.js'
+
+/** @typedef {import('./taxmode.js').TaxMode} TaxMode */
+/** @typedef {import('./taxmode.js').TaxPeriod} TaxPeriod */
+/** @typedef {import('./calc.js').Totals} Totals */
+/** @typedef {'work' | 'material' | 'travel' | 'disposal'} PositionKind */
 
 /**
- * Stammdaten des Absenders (du selbst).
- * @typedef {object} Sender
- * @property {string} name Name oder Firmierung
+ * @typedef {object} Company
+ * @property {string} name
  * @property {string} street
  * @property {string} zip
  * @property {string} city
  * @property {string} email
  * @property {string} phone
- * @property {string} taxNumber Steuernummer oder USt-IdNr. (Pflichtangabe nach § 14 UStG)
+ * @property {string} taxNumber Steuernummer oder USt-IdNr.
  * @property {string} iban
  * @property {string} bic
  * @property {string} bank
- * @property {number} paymentDays Zahlungsziel in Tagen, 0 = sofort
- * @property {number} startNumber erste laufende Nummer eines Jahres (für den Umstieg von einer anderen Lösung)
- * @property {number} defaultRateCents Standard-Stundensatz in Cent, 0 = keiner
+ * @property {number} paymentDays
+ * @property {number} startNumber erste laufende Nummer eines Jahres
  * @property {string} intro Satz über der Tabelle
- * @property {string} closing Satz unter der Zahlungsangabe
- * @property {string} taxNote Hinweis zur Umsatzsteuer
+ * @property {string} closing Schlusssatz
+ * @property {string} smallBusinessNote Hinweis bei Kleinunternehmer-Rechnungen
+ * @property {TaxPeriod[]} taxPeriods
+ * @property {boolean} retentionNotice Aufbewahrungshinweis bei Privatkunden
+ * @property {boolean} show35a Arbeitskosten nach § 35a EStG ausweisen
+ * @property {number} helperRateCents Helfer-Stundensatz netto
  */
 
 /**
  * @typedef {object} Customer
  * @property {string} id
- * @property {string} name Firma oder Person
- * @property {string} contact Ansprechpartner (Zeile „z. H.“), darf leer sein
+ * @property {string} name
+ * @property {string} contact
  * @property {string} street
  * @property {string} zip
  * @property {string} city
  * @property {string} customerNumber
- * @property {number | null} rateCents Stundensatz dieses Kunden, null = Standard
- * @property {number | null} paymentDays Zahlungsziel dieses Kunden, null = Standard
+ * @property {string} email freiwillig
+ * @property {string} phone freiwillig
+ * @property {'private' | 'business'} kind
+ * @property {boolean} blocked gesperrt (Aufbewahrungsfrist läuft)
+ * @property {number | null} paymentDays eigenes Zahlungsziel, null = Firmenvorgabe
  */
 
 /**
- * Tätigkeitsvorlage für das Auswahlfeld bei den Positionen.
- * @typedef {object} Template
+ * @typedef {object} CatalogEntry
  * @property {string} id
- * @property {string} title Kurzname im Auswahlfeld
- * @property {string} text Text, der in die Position übernommen wird
+ * @property {PositionKind} kind
+ * @property {string} text
+ * @property {string} unit
+ * @property {number} unitCents netto
+ * @property {0 | 7 | 19} vatRate
+ * @property {boolean} labor zählt als Arbeitskosten (§ 35a EStG)
+ * @property {number | null} helperRateCents eigener Helfer-Satz, null = Firmenvorgabe
+ */
+
+/**
+ * @typedef {object} Position
+ * @property {string} id
+ * @property {PositionKind} kind
+ * @property {string} text
+ * @property {string} unit
+ * @property {number} quantity höchstens 2 Nachkommastellen, negativ nur im Storno
+ * @property {number} unitCents netto
+ * @property {number} vatRate
+ * @property {boolean} labor
+ * @property {string} date Leistungstag JJJJ-MM-TT
+ * @property {string | null} catalogId
+ * @property {{ count: 1 | 2 | 3, hoursEach: number } | null} helper
+ * @property {string | null} pairedWith bei Helferzeilen: Kennung der eigenen Zeile
  */
 
 /**
  * @typedef {object} Invoice
  * @property {string} id
- * @property {string} number Rechnungsnummer, z. B. „2026-007“
- * @property {string} date Rechnungsdatum, JJJJ-MM-TT
- * @property {string} serviceFrom Leistungsdatum bzw. Beginn des Zeitraums
- * @property {string} serviceTo Ende des Zeitraums, leer = nur ein Tag
- * @property {Sender} sender Kopie zum Zeitpunkt der Rechnung
- * @property {Customer} customer Kopie zum Zeitpunkt der Rechnung
- * @property {import('./calc-legacy.js').Item[]} items
- * @property {number} paymentDays
- * @property {number} totalCents
- * @property {string} paidOn Zahlungseingang, JJJJ-MM-TT, leer = offen
- * @property {string} createdAt ISO-Zeitstempel
+ * @property {'open' | 'issued'} status
+ * @property {string} customerId
+ * @property {string} title kurzer Name einer offenen Rechnung, darf leer sein
+ * @property {Position[]} positions
+ * @property {string | null} number
+ * @property {string | null} date Rechnungsdatum
+ * @property {TaxMode | null} taxMode
+ * @property {number | null} paymentDays
+ * @property {Company | null} company Kopie beim Erstellen
+ * @property {Customer | null} customer Kopie beim Erstellen
+ * @property {Totals | null} totals
+ * @property {string | null} cancels bei Stornorechnungen: Kennung des Originals
+ * @property {boolean} legacy aus der ersten Fassung übernommen
+ * @property {string | null} pdfId archiviertes PDF
  */
 
-/**
- * @typedef {object} AppState
- * @property {1} version
- * @property {Sender} sender
- * @property {Customer[]} customers
- * @property {Template[]} templates
- * @property {Invoice[]} invoices
- */
+/** @typedef {{ id: string, invoiceId: string, date: string, cents: number }} Payment */
 
-/** Hinweis für Kleinunternehmer nach § 19 UStG. */
-export const DEFAULT_TAX_NOTE = 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.'
+/** @typedef {{ company: Company, customer: Customer | undefined, invoices: readonly Invoice[], issueDate: string, now?: Date }} IssueContext */
 
-/** @returns {Sender} */
-export function emptySender() {
-  return {
-    name: '',
-    street: '',
-    zip: '',
-    city: '',
-    email: '',
-    phone: '',
-    taxNumber: '',
-    iban: '',
-    bic: '',
-    bank: '',
-    paymentDays: 14,
-    startNumber: 1,
-    defaultRateCents: 0,
-    intro: 'Für meine Leistungen berechne ich Ihnen:',
-    closing: 'Vielen Dank für die gute Zusammenarbeit.',
-    taxNote: DEFAULT_TAX_NOTE,
-  }
-}
+/** @type {Readonly<Company>} */
+export const DEFAULT_COMPANY = Object.freeze({
+  name: '',
+  street: '',
+  zip: '',
+  city: '',
+  email: '',
+  phone: '',
+  taxNumber: '',
+  iban: '',
+  bic: '',
+  bank: '',
+  paymentDays: 14,
+  startNumber: 1,
+  intro: 'Für meine Leistungen berechne ich Ihnen:',
+  closing: 'Vielen Dank für die gute Zusammenarbeit.',
+  smallBusinessNote: 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.',
+  taxPeriods: /** @type {TaxPeriod[]} */ ([]),
+  retentionNotice: true,
+  show35a: true,
+  helperRateCents: 0,
+})
 
-/** @returns {AppState} */
-export function emptyState() {
-  return { version: 1, sender: emptySender(), customers: [], templates: [], invoices: [] }
-}
-
-/** @returns {string} eine zufällige Kennung */
+/** @returns {string} zufällige Kennung */
 export function newId() {
   const crypto = globalThis.crypto
   if (crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
@@ -125,25 +149,180 @@ export function emptyCustomer() {
     zip: '',
     city: '',
     customerNumber: '',
-    rateCents: null,
+    email: '',
+    phone: '',
+    kind: 'private',
+    blocked: false,
     paymentDays: null,
   }
 }
 
 /**
- * Schlägt die nächste Rechnungsnummer vor: `JJJJ-NNN`, fortlaufend je Jahr.
- * Es zählt die höchste vorhandene Nummer dieses Jahres, nicht die Anzahl –
- * so bleibt es richtig, wenn jemand eine Nummer von Hand vergeben hat.
- * @param {readonly Pick<Invoice, 'number'>[]} invoices
- * @param {string} dateISO Rechnungsdatum (bestimmt das Jahr)
- * @param {number} [startNumber] erste Nummer, wenn es in diesem Jahr noch keine gibt
+ * Vorbelegung je Positionsart: Einheit und ob sie als Arbeitskosten zählt.
+ * Entsorgung ist Einzelfall und deshalb nicht vorbelegt.
+ * @param {PositionKind} kind
+ * @returns {{ unit: string, labor: boolean }}
+ */
+export function defaultsForKind(kind) {
+  switch (kind) {
+    case 'work':
+      return { unit: 'Std.', labor: true }
+    case 'travel':
+      return { unit: 'psch.', labor: true }
+    case 'material':
+      return { unit: 'Stück', labor: false }
+    case 'disposal':
+      return { unit: 'm³', labor: false }
+  }
+}
+
+/**
+ * Schrittweite der − / +-Knöpfe.
+ * @param {string} unit
+ */
+export function quantityStep(unit) {
+  if (unit === 'Std.') return 0.25
+  if (unit === 'm³') return 0.5
+  return 1
+}
+
+/**
+ * Schnellwahl-Mengen je Einheit.
+ * @param {string} unit
+ * @returns {number[]}
+ */
+export function quickQuantities(unit) {
+  if (unit === 'Std.') return [0.5, 1, 2, 4, 8]
+  if (unit === 'km') return [10, 20, 35, 50]
+  if (unit === 'm³') return [0.5, 1, 2, 3]
+  return [1, 2, 5, 10]
+}
+
+/**
+ * @param {string} customerId
+ * @param {string} [title]
+ * @returns {Invoice}
+ */
+export function newOpenInvoice(customerId, title = '') {
+  return {
+    id: newId(),
+    status: 'open',
+    customerId,
+    title,
+    positions: [],
+    number: null,
+    date: null,
+    taxMode: null,
+    paymentDays: null,
+    company: null,
+    customer: null,
+    totals: null,
+    cancels: null,
+    legacy: false,
+    pdfId: null,
+  }
+}
+
+/**
+ * Neue Position aus einem Katalogeintrag.
+ * @param {CatalogEntry} entry
+ * @param {number} quantity
+ * @param {string} dateISO
+ * @returns {Position}
+ */
+export function positionFromEntry(entry, quantity, dateISO) {
+  return {
+    id: newId(),
+    kind: entry.kind,
+    text: entry.text,
+    unit: entry.unit,
+    quantity: roundHours(quantity),
+    unitCents: entry.unitCents,
+    vatRate: entry.vatRate,
+    labor: entry.labor,
+    date: dateISO,
+    catalogId: entry.id,
+    helper: null,
+    pairedWith: null,
+  }
+}
+
+/**
+ * Helferzeile zu einer eigenen Arbeitszeile.
+ * @param {Position} own
+ * @param {1 | 2 | 3} count
+ * @param {number} hoursEach
+ * @param {number} rateCents Helfer-Stundensatz netto
+ * @returns {Position}
+ */
+export function helperPosition(own, count, hoursEach, rateCents) {
+  return {
+    id: newId(),
+    kind: 'work',
+    text: `${own.text} – Helfer`,
+    unit: 'Std.',
+    quantity: roundHours(count * hoursEach),
+    unitCents: rateCents,
+    vatRate: own.vatRate,
+    labor: true,
+    date: own.date,
+    catalogId: own.catalogId,
+    helper: { count, hoursEach: roundHours(hoursEach) },
+    pairedWith: own.id,
+  }
+}
+
+/**
+ * Helfer-Satz: der eigene der Tätigkeit, sonst die Firmenvorgabe.
+ * @param {CatalogEntry | null} entry
+ * @param {Company} company
+ */
+export function helperRate(entry, company) {
+  return entry?.helperRateCents ?? company.helperRateCents
+}
+
+/**
+ * Kopiert Positionen („Wie beim letzten Mal“): neue Kennungen, neues Datum,
+ * Helferzeilen bleiben an ihrer (kopierten) eigenen Zeile.
+ * @param {readonly Position[]} positions
+ * @param {string} dateISO
+ * @returns {Position[]}
+ */
+export function copyPositions(positions, dateISO) {
+  /** @type {Map<string, string>} */
+  const ids = new Map(positions.map((p) => [p.id, newId()]))
+  return positions.map((p) => ({
+    ...structuredClone(p),
+    id: ids.get(p.id) ?? newId(),
+    date: dateISO,
+    pairedWith: p.pairedWith === null ? null : (ids.get(p.pairedWith) ?? null),
+  }))
+}
+
+/**
+ * Erster und letzter Leistungstag.
+ * @param {readonly Pick<Position, 'date'>[]} positions
+ * @returns {{ from: string, to: string }}
+ */
+export function serviceRange(positions) {
+  const dates = positions.map((p) => p.date).sort()
+  return { from: dates[0] ?? '', to: dates[dates.length - 1] ?? '' }
+}
+
+/**
+ * Nächste Rechnungsnummer `JJJJ-NNN`, fortlaufend je Jahr über alle erstellten
+ * Rechnungen (Stornorechnungen eingeschlossen).
+ * @param {readonly Pick<Invoice, 'status' | 'number'>[]} invoices
+ * @param {string} dateISO
+ * @param {number} startNumber
  * @returns {string}
  */
-export function suggestNumber(invoices, dateISO, startNumber = 1) {
+export function nextInvoiceNumber(invoices, dateISO, startNumber) {
   const year = dateISO.slice(0, 4)
   const pattern = new RegExp(`^${year}-(\\d+)$`)
   let highest = startNumber - 1
   for (const invoice of invoices) {
+    if (invoice.status !== 'issued' || invoice.number === null) continue
     const match = pattern.exec(invoice.number)
     if (match) highest = Math.max(highest, Number(match[1]))
   }
@@ -151,140 +330,163 @@ export function suggestNumber(invoices, dateISO, startNumber = 1) {
 }
 
 /**
- * Welche Pflichtangaben des Absenders fehlen noch?
- * @param {Sender} sender
- * @returns {string[]} Beschriftungen der fehlenden Felder
+ * Fehlende Pflichtangaben der Firma.
+ * @param {Company} company
+ * @returns {string[]}
  */
-export function senderMissing(sender) {
+export function companyMissing(company) {
   /** @type {[string, string][]} */
   const required = [
-    ['Name', sender.name],
-    ['Straße und Hausnummer', sender.street],
-    ['PLZ', sender.zip],
-    ['Ort', sender.city],
-    ['Steuernummer', sender.taxNumber],
+    ['Name', company.name],
+    ['Straße und Hausnummer', company.street],
+    ['PLZ', company.zip],
+    ['Ort', company.city],
+    ['Steuernummer', company.taxNumber],
   ]
   return required.filter(([, value]) => value.trim() === '').map(([label]) => label)
 }
 
 /**
- * Die Eingaben im Formular „Neue Rechnung“, schon gelesen (Zahlen als Zahlen).
- * `null` bedeutet: das Feld war leer oder nicht lesbar.
- * @typedef {object} Draft
- * @property {string} number
- * @property {string} date
- * @property {string} serviceFrom
- * @property {string} serviceTo
- * @property {string} customerId
- * @property {{ text: string, hours: number | null, rateCents: number | null }[]} items
+ * Prüft, ob eine offene Rechnung erstellt werden kann. Leer heißt: in Ordnung.
+ * @param {Invoice} invoice
+ * @param {IssueContext} ctx
+ * @returns {string[]}
  */
-
-/**
- * Prüft den Entwurf. Leer heißt: alles in Ordnung.
- * @param {Draft} draft
- * @param {AppState} state
- * @returns {string[]} verständliche Fehlermeldungen
- */
-export function validateDraft(draft, state) {
+export function validateIssue(invoice, ctx) {
+  const { company, customer, issueDate } = ctx
   /** @type {string[]} */
   const errors = []
-  const missing = senderMissing(state.sender)
-  if (missing.length > 0) {
-    errors.push(`Unter „Stammdaten“ fehlen noch Angaben zu dir: ${missing.join(', ')}.`)
-  }
-  if (state.sender.iban.trim() !== '' && !isValidIban(state.sender.iban)) {
+  if (invoice.status !== 'open') errors.push('Diese Rechnung ist schon erstellt.')
+  const missing = companyMissing(company)
+  if (missing.length > 0) errors.push(`Unter „Stammdaten“ fehlen noch Angaben zu dir: ${missing.join(', ')}.`)
+  if (company.iban.trim() !== '' && !isValidIban(company.iban)) {
     errors.push('Die IBAN unter „Stammdaten“ ist ungültig (Tippfehler?). Bitte prüfen, bevor sie auf der Rechnung steht.')
   }
-  const customer = state.customers.find((c) => c.id === draft.customerId)
-  if (!customer) errors.push('Bitte einen Kunden auswählen.')
+  if (!customer) errors.push('Der Kunde dieser Rechnung fehlt.')
   else if (customer.name.trim() === '' || customer.street.trim() === '' || customer.city.trim() === '') {
-    errors.push('Beim Kunden fehlen Name, Straße oder Ort (unter „Stammdaten“).')
+    errors.push('Beim Kunden fehlen Name, Straße oder Ort.')
   }
-  if (draft.number.trim() === '') errors.push('Die Rechnungsnummer fehlt.')
-  else if (state.invoices.some((invoice) => invoice.number === draft.number.trim())) {
-    errors.push(`Die Rechnungsnummer ${draft.number.trim()} gibt es schon.`)
-  }
-  if (!isValidDate(draft.date)) errors.push('Das Rechnungsdatum ist kein gültiges Datum.')
-  if (!isValidDate(draft.serviceFrom)) errors.push('Das Leistungsdatum ist kein gültiges Datum.')
-  if (draft.serviceTo !== '') {
-    if (!isValidDate(draft.serviceTo)) errors.push('Das Ende des Leistungszeitraums ist kein gültiges Datum.')
-    else if (draft.serviceTo < draft.serviceFrom) {
-      errors.push('Das Ende des Leistungszeitraums liegt vor dem Beginn.')
-    }
-  }
-  if (draft.items.length === 0) errors.push('Es fehlt mindestens eine Position.')
-  draft.items.forEach((item, index) => {
-    const label = `Position ${index + 1}`
-    if (item.text.trim() === '') errors.push(`${label}: Die Tätigkeitsbeschreibung fehlt.`)
-    if (item.hours === null || item.hours <= 0) errors.push(`${label}: Bitte Stunden größer als 0 eintragen.`)
-    if (item.rateCents === null || item.rateCents <= 0) errors.push(`${label}: Bitte einen Stundensatz eintragen.`)
+  if (invoice.positions.length === 0) errors.push('Es fehlt mindestens eine Position.')
+  invoice.positions.forEach((p, index) => {
+    if (p.text.trim() === '') errors.push(`Position ${index + 1}: Die Beschreibung fehlt.`)
+    if (!(p.quantity > 0)) errors.push(`Position ${index + 1}: Die Menge fehlt.`)
   })
+  if (!isValidDate(issueDate)) errors.push('Das Rechnungsdatum ist kein gültiges Datum.')
+  const range = serviceRange(invoice.positions)
+  if (range.to !== '' && isValidDate(issueDate) && issueDate < range.to) {
+    errors.push(`Das Rechnungsdatum liegt vor dem letzten Leistungsdatum (${range.to.split('-').reverse().join('.')}).`)
+  }
+  if (needsSplit(company.taxPeriods, invoice.positions.map((p) => p.date))) {
+    errors.push('Die Positionen liegen vor und nach einem Stichtag der Besteuerung. Bitte die Rechnung aufteilen.')
+  }
   return errors
 }
 
 /**
- * Macht aus einem geprüften Entwurf die fertige Rechnung (mit Kopien von
- * Absender und Kunde).
- * @param {Draft} draft muss `validateDraft` bestanden haben
- * @param {AppState} state
- * @param {Date} [now]
+ * Erstellt die Rechnung: Nummer, Datum, Besteuerungsart nach dem letzten
+ * Leistungstag, Kopien von Firma und Kunde, Summen.
+ * @param {Invoice} invoice offen
+ * @param {IssueContext} ctx
  * @returns {Invoice}
  */
-export function buildInvoice(draft, state, now = new Date()) {
-  const customer = state.customers.find((c) => c.id === draft.customerId)
-  if (!customer) throw new Error('Kunde nicht gefunden')
-  const items = draft.items.map((item) => ({
-    text: item.text.trim(),
-    hours: roundHours(item.hours ?? 0),
-    rateCents: item.rateCents ?? 0,
+export function issueInvoice(invoice, ctx) {
+  const errors = validateIssue(invoice, ctx)
+  const { company, customer, invoices, issueDate } = ctx
+  if (errors.length > 0 || !customer) throw new Error(errors.join('\n'))
+  const positions = structuredClone(invoice.positions)
+  const taxMode = taxModeAt(company.taxPeriods, serviceRange(positions).to)
+  return {
+    ...invoice,
+    status: 'issued',
+    positions,
+    number: nextInvoiceNumber(invoices, issueDate, company.startNumber),
+    date: issueDate,
+    taxMode,
+    paymentDays: customer.paymentDays ?? company.paymentDays,
+    company: structuredClone(company),
+    customer: structuredClone(customer),
+    totals: invoiceTotals(positions, taxMode),
+  }
+}
+
+/**
+ * Stornorechnung zu einer erstellten Rechnung: eigene nächste Nummer, gleiche
+ * Besteuerungsart wie das Original, alle Mengen negativ.
+ * @param {Invoice} original
+ * @param {{ company: Company, invoices: readonly Invoice[], issueDate: string, now?: Date }} ctx
+ * @returns {Invoice}
+ */
+export function buildCancellation(original, ctx) {
+  const taxMode = original.taxMode ?? 'small'
+  const positions = copyPositions(original.positions, '').map((p, index) => ({
+    ...p,
+    date: original.positions[index]?.date ?? '',
+    quantity: -p.quantity,
   }))
   return {
-    id: newId(),
-    number: draft.number.trim(),
-    date: draft.date,
-    serviceFrom: draft.serviceFrom,
-    serviceTo: draft.serviceTo,
-    sender: structuredClone(state.sender),
-    customer: structuredClone(customer),
-    items,
-    paymentDays: customer.paymentDays ?? state.sender.paymentDays,
-    totalCents: totalCents(items),
-    paidOn: '',
-    createdAt: now.toISOString(),
+    ...newOpenInvoice(original.customerId, `Storno ${original.number ?? ''}`.trim()),
+    status: 'issued',
+    positions,
+    number: nextInvoiceNumber(ctx.invoices, ctx.issueDate, ctx.company.startNumber),
+    date: ctx.issueDate,
+    taxMode,
+    paymentDays: original.paymentDays,
+    company: structuredClone(ctx.company),
+    customer: structuredClone(original.customer),
+    totals: invoiceTotals(positions, taxMode),
+    cancels: original.id,
   }
 }
 
 /**
- * Stundensatz, der bei einem Kunden vorbelegt wird: sein fester Satz, sonst der
- * Satz der letzten Rechnung an ihn, sonst dein Standardsatz.
- * @param {AppState} state
+ * Bereits gezahlter Betrag einer Rechnung.
+ * @param {string} invoiceId
+ * @param {readonly Payment[]} payments
+ */
+export function paidCents(invoiceId, payments) {
+  return payments.filter((p) => p.invoiceId === invoiceId).reduce((sum, p) => sum + p.cents, 0)
+}
+
+/**
+ * Fälligkeitsdatum.
+ * @param {Pick<Invoice, 'date' | 'paymentDays'>} invoice
+ */
+export function dueDate(invoice) {
+  return addDays(invoice.date ?? '', invoice.paymentDays ?? 0)
+}
+
+/**
+ * Zustand für Listen und Statistik.
+ * @param {Invoice} invoice
+ * @param {readonly Invoice[]} invoices
+ * @param {readonly Payment[]} payments
+ * @param {string} todayISO
+ * @returns {'open' | 'issued' | 'paid' | 'overdue' | 'cancelled' | 'cancellation'}
+ */
+export function invoiceState(invoice, invoices, payments, todayISO) {
+  if (invoice.status === 'open') return 'open'
+  if (invoice.cancels !== null) return 'cancellation'
+  if (invoices.some((other) => other.cancels === invoice.id)) return 'cancelled'
+  if (paidCents(invoice.id, payments) >= (invoice.totals?.gross ?? 0)) return 'paid'
+  if (dueDate(invoice) < todayISO) return 'overdue'
+  return 'issued'
+}
+
+/**
+ * Neueste erstellte, nicht stornierte Rechnung an einen Kunden (keine
+ * Stornorechnung) – Vorlage für „Wie beim letzten Mal“.
  * @param {string} customerId
- * @returns {number} Cent, 0 = keiner bekannt
+ * @param {readonly Invoice[]} invoices
+ * @returns {Invoice | null}
  */
-export function defaultRateFor(state, customerId) {
-  const customer = state.customers.find((c) => c.id === customerId)
-  if (customer?.rateCents) return customer.rateCents
-  const last = [...state.invoices]
-    .reverse()
-    .find((invoice) => invoice.customer.id === customerId && invoice.items.length > 0)
-  const lastRate = last?.items[last.items.length - 1]?.rateCents
-  if (lastRate) return lastRate
-  return state.sender.defaultRateCents
-}
-
-/**
- * Umsatz je Rechnungsjahr in Cent (nach Rechnungsdatum), neueste Jahre zuerst.
- * @param {readonly Pick<Invoice, 'date' | 'totalCents'>[]} invoices
- * @returns {{ year: string, cents: number }[]}
- */
-export function revenueByYear(invoices) {
-  /** @type {Map<string, number>} */
-  const sums = new Map()
-  for (const invoice of invoices) {
-    const year = invoice.date.slice(0, 4)
-    sums.set(year, (sums.get(year) ?? 0) + invoice.totalCents)
-  }
-  return [...sums.entries()]
-    .map(([year, cents]) => ({ year, cents }))
-    .sort((a, b) => b.year.localeCompare(a.year))
+export function lastIssuedFor(customerId, invoices) {
+  const candidates = invoices.filter(
+    (i) =>
+      i.status === 'issued' &&
+      i.customerId === customerId &&
+      i.cancels === null &&
+      !invoices.some((other) => other.cancels === i.id),
+  )
+  candidates.sort((a, b) => `${b.date}${b.number}`.localeCompare(`${a.date}${a.number}`))
+  return candidates[0] ?? null
 }

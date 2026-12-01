@@ -12,7 +12,7 @@
 import { lineCents, totalCents } from './calc-legacy.js'
 import { addDays, daysText, formatDate, formatHours, formatIban, formatMoney } from './format.js'
 
-/** @typedef {import('./model.js').Invoice} Invoice */
+/** @typedef {import('./model-legacy.js').Invoice} Invoice */
 
 // Maße in Millimetern.
 const LEFT = 25

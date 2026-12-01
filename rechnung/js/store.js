@@ -12,12 +12,12 @@
 
 import { totalCents } from './calc-legacy.js'
 import { isValidDate } from './format.js'
-import { emptyCustomer, emptySender, emptyState } from './model.js'
+import { emptyCustomer, emptySender, emptyState } from './model-legacy.js'
 
-/** @typedef {import('./model.js').AppState} AppState */
-/** @typedef {import('./model.js').Sender} Sender */
-/** @typedef {import('./model.js').Customer} Customer */
-/** @typedef {import('./model.js').Invoice} Invoice */
+/** @typedef {import('./model-legacy.js').AppState} AppState */
+/** @typedef {import('./model-legacy.js').Sender} Sender */
+/** @typedef {import('./model-legacy.js').Customer} Customer */
+/** @typedef {import('./model-legacy.js').Invoice} Invoice */
 /** @typedef {Pick<Storage, 'getItem' | 'setItem'>} StorageLike */
 /** @typedef {Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>} DraftStorage */
 

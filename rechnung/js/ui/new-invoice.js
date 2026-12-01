@@ -14,7 +14,7 @@
 
 import { lineCents, totalCents } from '../calc-legacy.js'
 import { formatHours, formatMoney, moneyInput, parseHours, parseMoney, todayISO } from '../format.js'
-import { buildInvoice, defaultRateFor, senderMissing, suggestNumber, validateDraft } from '../model.js'
+import { buildInvoice, defaultRateFor, senderMissing, suggestNumber, validateDraft } from '../model-legacy.js'
 import { createInvoicePdf, invoiceFileName } from '../pdf.js'
 import { clearDraft, loadDraft, saveDraft } from '../store.js'
 import { el, field, jsPdf, textArea, textInput } from './dom.js'
@@ -85,7 +85,7 @@ function applyDefaultRate(ctx, f) {
 
 /**
  * @param {FormDraft} f
- * @returns {import('../model.js').Draft}
+ * @returns {import('../model-legacy.js').Draft}
  */
 function toDraft(f) {
   return {

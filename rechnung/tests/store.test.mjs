@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildInvoice, emptyCustomer, emptyState } from '../js/model.js'
+import { buildInvoice, emptyCustomer, emptyState } from '../js/model-legacy.js'
 import {
   DRAFT_KEY, STORAGE_KEY, clearDraft, exportJson, importJson, loadDraft, loadState, parseState, saveDraft, saveState,
 } from '../js/store.js'
