@@ -248,6 +248,14 @@ export function positionFromEntry(entry, quantity, dateISO) {
 }
 
 /**
+ * Rundet eine Menge auf höchstens zwei Nachkommastellen.
+ * @param {number} quantity
+ */
+export function roundQuantity(quantity) {
+  return roundHours(quantity)
+}
+
+/**
  * Helferzeile zu einer eigenen Arbeitszeile.
  * @param {Position} own
  * @param {1 | 2 | 3} count

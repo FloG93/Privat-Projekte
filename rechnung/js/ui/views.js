@@ -4,7 +4,9 @@
  * (oder ein Versprechen darauf).
  */
 
-import { renderInvoice } from './baustelle/invoice.js'
+import { renderInvoice, setPositionEditHandler } from './baustelle/invoice.js'
+import { openPositionEdit } from './baustelle/position-edit.js'
+import { renderAmount, renderFree, renderHelper, renderKind, renderPick } from './baustelle/position-steps.js'
 import { renderResume } from './baustelle/resume.js'
 import { renderCustomerNew, renderStart } from './baustelle/start.js'
 import { el } from './dom.js'
@@ -28,11 +30,18 @@ export const VIEWS = {
   'baustelle/neuer-kunde': (app) => renderCustomerNew(app),
   'baustelle/kunde': (app, route) => renderResume(app, route),
   'baustelle/rechnung': (app, route) => renderInvoice(app, route),
+  'baustelle/art': (app, route) => renderKind(app, route),
+  'baustelle/auswahl': (app, route) => renderPick(app, route),
+  'baustelle/neu': (app, route) => renderFree(app, route),
+  'baustelle/menge': (app, route) => renderAmount(app, route),
+  'baustelle/helfer': (app, route) => renderHelper(app, route),
   'buero/rechnungen': placeholder('Rechnungen'),
   'buero/statistik': placeholder('Statistik'),
   'buero/stammdaten': placeholder('Stammdaten'),
   'buero/sicherung': placeholder('Sicherung'),
 }
+
+setPositionEditHandler(openPositionEdit)
 
 /**
  * @param {Route} route
