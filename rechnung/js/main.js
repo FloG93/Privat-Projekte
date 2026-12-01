@@ -13,6 +13,7 @@ import { createMemoryRepo, openIndexedDbRepo } from './repo.js'
 import { createAppState } from './ui/app-state.js'
 import { el, openSheet, toast } from './ui/dom.js'
 import { importLegacy } from './ui/import-legacy.js'
+import { showInstallHint, updateOfflineStatus } from './ui/install-hint.js'
 import { parseRoute, routeHash } from './ui/router.js'
 import { viewFor } from './ui/views.js'
 
@@ -172,6 +173,16 @@ async function start() {
   } catch {
     // Kein Grund zu scheitern – der Status steht unter Büro → Sicherung.
   }
+  const pill = /** @type {HTMLElement} */ (document.querySelector('#status'))
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { scope: './' }).catch(() => {
+      // Ohne Service Worker läuft die App trotzdem – nur nicht ohne Netz.
+    })
+    navigator.serviceWorker.addEventListener('controllerchange', () => void updateOfflineStatus(pill))
+    void navigator.serviceWorker.ready.then(() => updateOfflineStatus(pill))
+  }
+  void updateOfflineStatus(pill)
+  showInstallHint(app, bannerBox)
 
   if (!location.hash) history.replaceState(null, '', routeHash({ area: 'baustelle', screen: 'start', params: {} }))
   window.addEventListener('hashchange', () => {
