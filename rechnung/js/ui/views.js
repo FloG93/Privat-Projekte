@@ -4,6 +4,9 @@
  * (oder ein Versprechen darauf).
  */
 
+import { renderInvoice } from './baustelle/invoice.js'
+import { renderResume } from './baustelle/resume.js'
+import { renderCustomerNew, renderStart } from './baustelle/start.js'
 import { el } from './dom.js'
 
 /** @typedef {import('./app-state.js').AppState} AppState */
@@ -21,7 +24,10 @@ function placeholder(title) {
 
 /** @type {Record<string, View>} */
 export const VIEWS = {
-  'baustelle/start': placeholder('Für wen arbeitest du heute?'),
+  'baustelle/start': (app) => renderStart(app),
+  'baustelle/neuer-kunde': (app) => renderCustomerNew(app),
+  'baustelle/kunde': (app, route) => renderResume(app, route),
+  'baustelle/rechnung': (app, route) => renderInvoice(app, route),
   'buero/rechnungen': placeholder('Rechnungen'),
   'buero/statistik': placeholder('Statistik'),
   'buero/stammdaten': placeholder('Stammdaten'),

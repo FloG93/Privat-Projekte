@@ -288,3 +288,39 @@ html[data-area='baustelle'] select {
   min-height: var(--tap);
   border-width: 2px;
 }
+.b-title-btn {
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+html[data-area='baustelle'] input[type='search'] {
+  font: inherit;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 0.75rem;
+  border: 2px solid var(--line-strong);
+  border-radius: 0.6rem;
+  background: var(--card);
+  color: var(--text);
+}
+/* Kopfzeile bleibt kompakt, auch mit großer Grundschrift. */
+html[data-area='baustelle'] .appbar {
+  font-size: 16px;
+}
+html[data-area='baustelle'] .appbar .icon-btn {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+html[data-area='baustelle'] #nav.areas {
+  flex: 1 1 9rem;
+}
+html[data-area='baustelle'] .banner {
+  font-size: 0.85rem;
+}

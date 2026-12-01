@@ -21,12 +21,19 @@ const main = /** @type {HTMLElement} */ (document.querySelector('#app'))
 const nav = /** @type {HTMLElement} */ (document.querySelector('#nav'))
 const bannerBox = /** @type {HTMLElement} */ (document.querySelector('#banner'))
 
-/** @type {string[]} */
-const banners = []
-/** @param {string} text */
-function addBanner(text) {
-  banners.push(text)
-  bannerBox.replaceChildren(...banners.map((t) => el('p', { class: 'card error', role: 'alert' }, t)))
+/**
+ * Hinweisband oben: Fehler bleiben stehen, Hinweise lassen sich wegklicken.
+ * @param {string} text
+ * @param {'error' | 'info'} [kind]
+ */
+function addBanner(text, kind = 'error') {
+  const box = el(
+    'div',
+    { class: `card banner ${kind}`, role: kind === 'error' ? 'alert' : 'status' },
+    el('span', {}, text),
+    kind === 'info' ? el('button', { class: 'btn small', type: 'button', onclick: () => box.remove() }, 'Verstanden') : null,
+  )
+  bannerBox.append(box)
 }
 
 /** @returns {string} Kennung dieses Geräts, einmal erzeugt */
@@ -130,7 +137,7 @@ async function start() {
     if (legacy !== null) {
       try {
         const { warnings } = await importLegacy(app, legacy, readLegacy('rechnung.draft.v1'), id)
-        for (const warning of warnings) addBanner(warning)
+        for (const warning of warnings) addBanner(warning, 'info')
       } catch (error) {
         addBanner(`Die bisherigen Daten konnten nicht übernommen werden: ${error instanceof Error ? error.message : String(error)} Sie bleiben unverändert im Browser gespeichert.`)
         await app.save([{ store: 'settings', op: 'put', record: { id: 'app', deviceId: id, migrationError: String(error) } }])

@@ -472,3 +472,19 @@ details.card > summary {
   color: var(--bg);
   cursor: pointer;
 }
+
+/* Hinweisband ---------------------------------------------------------------- */
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.6rem;
+}
+.banner span {
+  flex: 1;
+  min-width: 0;
+}
+.banner.info {
+  border-color: var(--line-strong);
+}

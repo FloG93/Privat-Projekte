@@ -300,6 +300,22 @@ export function copyPositions(positions, dateISO) {
 }
 
 /**
+ * Positionen der letzten Rechnung als Vorlage für eine neue („Wie beim
+ * letzten Mal“): nur positive Mengen, Datum neu. Kam die Vorlage aus der
+ * Kleinunternehmer-Zeit (Steuersatz dort bedeutungslos), gilt der Satz des
+ * Katalogeintrags, sonst 19 %.
+ * @param {Invoice} last
+ * @param {readonly CatalogEntry[]} catalog
+ * @param {string} dateISO
+ * @returns {Position[]}
+ */
+export function repeatPositions(last, catalog, dateISO) {
+  const copies = copyPositions(last.positions.filter((p) => p.quantity > 0), dateISO)
+  if (last.taxMode !== 'small') return copies
+  return copies.map((p) => ({ ...p, vatRate: catalog.find((e) => e.id === p.catalogId)?.vatRate ?? 19 }))
+}
+
+/**
  * Erster und letzter Leistungstag.
  * @param {readonly Pick<Position, 'date'>[]} positions
  * @returns {{ from: string, to: string }}

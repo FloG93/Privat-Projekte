@@ -143,3 +143,21 @@ describe('Storno und Zustand', () => {
     assert.equal(lastIssuedFor('k1', [issued, storno, other])?.id, other.id)
   })
 })
+
+describe('Wie beim letzten Mal aus einer Kleinunternehmer-Rechnung', () => {
+  it('setzt den Steuersatz aus dem Katalog, sonst 19 %', async () => {
+    const { repeatPositions } = await import('../js/model.js')
+    const fromCatalog = { ...positionFromEntry(hecke, 2, '2026-10-01'), vatRate: 0 }
+    const free = { ...positionFromEntry(hecke, 1, '2026-10-01'), vatRate: 0, catalogId: null }
+    const last = { ...newOpenInvoice('k1'), status: /** @type {const} */ ('issued'), taxMode: /** @type {const} */ ('small'), positions: [fromCatalog, free] }
+    const copies = repeatPositions(last, [{ ...hecke, vatRate: 7 }], '2026-12-05')
+    assert.deepEqual(copies.map((p) => [p.vatRate, p.date]), [[7, '2026-12-05'], [19, '2026-12-05']])
+  })
+  it('lässt Sätze einer regulären Rechnung unverändert und übernimmt keine Storno-Mengen', async () => {
+    const { repeatPositions } = await import('../js/model.js')
+    const p = { ...positionFromEntry(hecke, 2, '2026-12-01'), vatRate: /** @type {0 | 7 | 19} */ (7) }
+    const neg = { ...positionFromEntry(hecke, -1, '2026-12-01') }
+    const last = { ...newOpenInvoice('k1'), status: /** @type {const} */ ('issued'), taxMode: /** @type {const} */ ('regular'), positions: [p, neg] }
+    assert.deepEqual(repeatPositions(last, [hecke], '2026-12-05').map((c) => c.vatRate), [7])
+  })
+})
