@@ -11,6 +11,7 @@ import { renderAmount, renderFree, renderHelper, renderKind, renderPick } from '
 import { renderResume } from './baustelle/resume.js'
 import { renderCustomerNew, renderStart } from './baustelle/start.js'
 import { renderOfficeInvoices } from './buero/invoices.js'
+import { renderOfficeMaster } from './buero/master.js'
 import { el } from './dom.js'
 
 /** @typedef {import('./app-state.js').AppState} AppState */
@@ -42,7 +43,7 @@ export const VIEWS = {
   'baustelle/fertig': (app, route) => renderDone(app, route),
   'buero/rechnungen': (app) => renderOfficeInvoices(app),
   'buero/statistik': placeholder('Statistik'),
-  'buero/stammdaten': placeholder('Stammdaten'),
+  'buero/stammdaten': (app, route) => renderOfficeMaster(app, route),
   'buero/sicherung': placeholder('Sicherung'),
 }
 

@@ -24,7 +24,7 @@ export const UNITS = ['Std.', 'Stück', 'Sack', 'm²', 'm³', 'kg', 'psch.', 'km
  * @param {readonly [T, string][]} options
  * @param {T} value
  * @param {(value: T) => void} [onChange]
- * @returns {{ node: HTMLElement, get: () => T }}
+ * @returns {{ node: HTMLElement, get: () => T, set: (value: T) => void }}
  */
 export function chips(label, options, value, onChange) {
   let current = value
@@ -44,7 +44,14 @@ export function chips(label, options, value, onChange) {
       ),
     )
   draw()
-  return { node: el('div', { class: 'stack' }, el('span', { class: 'b-label' }, label), group), get: () => current }
+  return {
+    node: el('div', { class: 'stack' }, el('span', { class: 'b-label' }, label), group),
+    get: () => current,
+    set: (v) => {
+      current = v
+      draw()
+    },
+  }
 }
 
 /**
@@ -105,8 +112,15 @@ export function catalogForm(app, entry, done) {
   const price = input('Preis netto je Einheit (€)', entry.unitCents > 0 ? moneyInput(entry.unitCents) : '', { mode: 'decimal', placeholder: 'z. B. 45' })
   const unit = chips('Einheit', UNITS.map((u) => /** @type {[string, string]} */ ([u, u])), entry.unit)
   const labor = chips('Zählt als Arbeitskosten (§ 35a)', [['ja', 'ja'], ['nein', 'nein']], entry.labor ? 'ja' : 'nein')
-  const kind = chips('Art', /** @type {[PositionKind, string][]} */ (Object.entries(KIND_LABELS)), entry.kind)
+  // Ein Wechsel der Art setzt Einheit und Arbeitskosten auf deren Vorgabe –
+  // sonst bliebe z. B. Material als Arbeitskosten (§ 35a) markiert.
+  const kind = chips('Art', /** @type {[PositionKind, string][]} */ (Object.entries(KIND_LABELS)), entry.kind, (k) => {
+    const defaults = defaultsForKind(k)
+    unit.set(defaults.unit)
+    labor.set(defaults.labor ? 'ja' : 'nein')
+  })
   const vat = chips('Umsatzsteuer', [['19', '19 %'], ['7', '7 %'], ['0', '0 %']], String(entry.vatRate))
+  const helper = input('Helfer-Satz netto (€, leer = allgemeiner Satz)', entry.helperRateCents ? moneyInput(entry.helperRateCents) : '', { mode: 'decimal' })
   const error = el('p', { class: 'card error', role: 'alert', hidden: true })
   return el(
     'div',
@@ -117,12 +131,14 @@ export function catalogForm(app, entry, done) {
     unit.node,
     vat.node,
     labor.node,
+    helper.node,
     error,
     el('button', {
       class: 'b-btn primary',
       type: 'button',
       onclick: async () => {
         const cents = parseMoney(price.field.value)
+        const helperCents = helper.field.value.trim() === '' ? null : parseMoney(helper.field.value)
         if (text.field.value.trim() === '' || cents === null) {
           error.textContent = 'Bitte Bezeichnung und Preis eintragen.'
           error.hidden = false
@@ -131,7 +147,7 @@ export function catalogForm(app, entry, done) {
         await app.save([{
           store: 'catalog',
           op: 'put',
-          record: { ...entry, kind: kind.get(), text: text.field.value.trim(), unit: unit.get(), unitCents: cents, vatRate: /** @type {0 | 7 | 19} */ (Number(vat.get())), labor: labor.get() === 'ja' },
+          record: { ...entry, kind: kind.get(), text: text.field.value.trim(), unit: unit.get(), unitCents: cents, vatRate: /** @type {0 | 7 | 19} */ (Number(vat.get())), labor: labor.get() === 'ja', helperRateCents: kind.get() === 'work' ? helperCents : null },
         }])
         done()
       },

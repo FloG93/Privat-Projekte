@@ -542,3 +542,55 @@ details.card > summary {
     display: none;
   }
 }
+.chip[aria-pressed='true'] {
+  color: var(--accent-ink);
+}
+.field.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.field.check input {
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--accent);
+}
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.tbl th,
+.tbl td {
+  text-align: left;
+  padding: 0.45rem 0.3rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.tbl .r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tbl tr.clickable {
+  cursor: pointer;
+}
+.tbl tr.clickable:hover {
+  background: var(--chip);
+}
+.scroll {
+  overflow-x: auto;
+}
+.extract {
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 0.9rem;
+  background: var(--chip);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+}
+details.card > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 2rem;
+}

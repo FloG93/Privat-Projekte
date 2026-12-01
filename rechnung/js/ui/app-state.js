@@ -44,7 +44,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {boolean} persistent false, wenn nur im Arbeitsspeicher gespeichert wird
  * @property {Data} data
  * @property {() => Promise<void>} reload
- * @property {(changes: Change[]) => Promise<void>} save
+ * @property {(changes: Change[], opts?: { redraw?: boolean, purge?: boolean }) => Promise<void>} save Schreiben; `redraw: false` beim Tippen in Formularfeldern (Fokus bleibt), `purge` nur fürs Löschen nach Fristablauf
  * @property {(text: string, undo?: () => Promise<void>) => void} notify
  * @property {() => void} redraw
  */
@@ -79,12 +79,12 @@ export async function createAppState({ repo, persistent, redraw, notify }) {
     async reload() {
       app.data = await loadData(repo)
     },
-    async save(changes) {
+    async save(changes, opts = {}) {
       if (changes.length === 0) return
-      await repo.apply(changes)
+      await repo.apply(changes, opts.purge ? { purge: true } : {})
       await app.reload()
       channel?.postMessage('changed')
-      redraw()
+      if (opts.redraw !== false) redraw()
     },
     notify,
     redraw,
