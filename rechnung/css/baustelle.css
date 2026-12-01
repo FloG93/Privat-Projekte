@@ -1,0 +1,290 @@
+/*
+ * Design B „Baustelle“: gilt nur im Führungsmodus (html[data-area="baustelle"]).
+ * Große Schrift, riesige Knöpfe, harter Kontrast für Sonne und Handschuhe;
+ * im Dunkelmodus schwarzer Grund. Tokens wie im abgestimmten Mockup.
+ */
+
+html[data-area='baustelle'] {
+  --bg: #f7f7f5;
+  --card: #ffffff;
+  --chip: #ecece8;
+  --line: #c9c9c2;
+  --line-strong: #8d8d85;
+  --text: #0b0c0d;
+  --text-muted: #3a3d42;
+  --accent: #0a6e65;
+  --accent-ink: #ffffff;
+  --accent-soft: #cfeae6;
+  --warn-soft: #ffe08a;
+  --warn-ink: #3d2b00;
+  --tap: 4.25rem;
+  --tile: 6rem;
+  font-size: 19px;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-area='baustelle']:not([data-theme='light']) {
+    --bg: #000000;
+    --card: #111214;
+    --chip: #1e2024;
+    --line: #3a3d44;
+    --line-strong: #6b707a;
+    --text: #ffffff;
+    --text-muted: #d0d4da;
+    --accent: #3ff0d8;
+    --accent-ink: #001a17;
+    --accent-soft: #0b3a35;
+    --warn-soft: #4a3a00;
+    --warn-ink: #ffe27a;
+  }
+}
+html[data-area='baustelle'][data-theme='dark'] {
+  --bg: #000000;
+  --card: #111214;
+  --chip: #1e2024;
+  --line: #3a3d44;
+  --line-strong: #6b707a;
+  --text: #ffffff;
+  --text-muted: #d0d4da;
+  --accent: #3ff0d8;
+  --accent-ink: #001a17;
+  --accent-soft: #0b3a35;
+  --warn-soft: #4a3a00;
+  --warn-ink: #ffe27a;
+}
+html[data-area='baustelle'] body {
+  font-size: 19px;
+}
+html[data-area='baustelle'] .wrap {
+  max-width: 30rem;
+}
+
+/* Bausteine des Führungsmodus ------------------------------------------------- */
+
+.b-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--tap);
+}
+.b-bar h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.b-back,
+.b-master {
+  flex: none;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 0.75rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.b-q {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.2;
+  font-weight: 800;
+  text-wrap: balance;
+}
+.b-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.b-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.b-tiles.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.b-tiles.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.b-tile {
+  font: inherit;
+  text-align: left;
+  min-height: var(--tile);
+  min-width: 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  align-content: center;
+  gap: 0.1rem;
+}
+.b-tile:hover,
+.b-tile:focus-visible,
+.b-tile[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.b-tile[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.b-tile b {
+  font-size: 1.05em;
+  overflow-wrap: anywhere;
+}
+.b-tile span {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+.b-tile.add {
+  border-style: dashed;
+  color: var(--accent);
+}
+.b-tile .ico {
+  font-size: 1.5em;
+  line-height: 1;
+}
+.b-badge {
+  justify-self: start;
+  margin-top: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.4rem;
+  font-size: 0.75em !important;
+  font-weight: 800;
+  background: var(--warn-soft);
+  color: var(--warn-ink) !important;
+}
+.b-btn {
+  font: inherit;
+  font-weight: 800;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 1.1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.b-btn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+.b-btn.huge {
+  min-height: calc(var(--tap) * 1.3);
+  font-size: 1.12em;
+}
+.b-btn.danger {
+  color: var(--bad);
+}
+.b-btn[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.b-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.85rem;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.b-pos {
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.6rem;
+  padding: 0.5rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.b-pos:last-child {
+  border-bottom: 0;
+}
+.b-pos small {
+  grid-column: 1 / -1;
+}
+.b-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem 0.6rem;
+}
+.b-sum .total {
+  font-size: 1.2em;
+  font-weight: 800;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.b-stepper {
+  display: grid;
+  grid-template-columns: minmax(0, var(--tile)) minmax(0, 1fr) minmax(0, var(--tile));
+  gap: 0.6rem;
+}
+.b-stepper button {
+  font: inherit;
+  font-size: 2em;
+  font-weight: 800;
+  min-height: var(--tile);
+  border-radius: 0.75rem;
+  border: 2px solid var(--line-strong);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.b-stepper output {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border-radius: 0.75rem;
+  background: var(--chip);
+  font-size: clamp(1.2em, 6vw, 1.8em);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.b-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.b-chips button {
+  font: inherit;
+  font-weight: 800;
+  min-height: calc(var(--tap) * 0.85);
+  min-width: 3.2em;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.b-chips button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+html[data-area='baustelle'] input[type='text'],
+html[data-area='baustelle'] input[type='date'],
+html[data-area='baustelle'] select {
+  min-height: var(--tap);
+  border-width: 2px;
+}

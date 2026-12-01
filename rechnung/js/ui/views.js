@@ -1,0 +1,37 @@
+/**
+ * Verzeichnis der Ansichten: `Bereich/Schritt` → Zeichenfunktion. Jede
+ * Funktion bekommt den App-Zustand und die Route und liefert ein Element
+ * (oder ein Versprechen darauf).
+ */
+
+import { el } from './dom.js'
+
+/** @typedef {import('./app-state.js').AppState} AppState */
+/** @typedef {import('./router.js').Route} Route */
+/** @typedef {(app: AppState, route: Route) => Node | Promise<Node>} View */
+
+/**
+ * Vorläufige Ansicht für Schritte, die noch gebaut werden.
+ * @param {string} title
+ * @returns {View}
+ */
+function placeholder(title) {
+  return () => el('section', { class: 'view' }, el('h1', {}, title), el('p', { class: 'muted' }, 'Dieser Bereich wird gerade gebaut.'))
+}
+
+/** @type {Record<string, View>} */
+export const VIEWS = {
+  'baustelle/start': placeholder('Für wen arbeitest du heute?'),
+  'buero/rechnungen': placeholder('Rechnungen'),
+  'buero/statistik': placeholder('Statistik'),
+  'buero/stammdaten': placeholder('Stammdaten'),
+  'buero/sicherung': placeholder('Sicherung'),
+}
+
+/**
+ * @param {Route} route
+ * @returns {View}
+ */
+export function viewFor(route) {
+  return VIEWS[`${route.area}/${route.screen}`] ?? placeholder('Noch nicht verfügbar')
+}

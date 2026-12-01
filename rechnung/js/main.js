@@ -1,135 +1,161 @@
 /**
- * Einstieg: lädt die Daten, zeichnet die Kopfleiste und wechselt zwischen den
- * drei Ansichten (Hash-Routen, damit der Zurück-Knopf des Browsers funktioniert).
+ * Start der App: Datenablage öffnen (IndexedDB, sonst Arbeitsspeicher mit
+ * Warnung), beim ersten Start die Daten der ersten Fassung übernehmen,
+ * dauerhaften Speicher anfordern, einmal nach der Besteuerung fragen, dann den
+ * Router starten. Zwei Bereiche: Baustelle (Führungsmodus) und Büro.
  */
 
 import { wireThemeToggle } from '../../shared/js/theme.js'
-import { senderMissing } from './model-legacy.js'
-import { STORAGE_KEY, loadState, saveState } from './legacy-store.js'
-import { el } from './ui/dom.js'
-import { renderInvoices } from './ui/invoices.js'
-import { renderMasterData } from './ui/master-data.js'
-import { renderNewInvoice } from './ui/new-invoice.js'
+import { todayISO } from './format.js'
+import { newId } from './model.js'
+import { createMemoryRepo, openIndexedDbRepo } from './repo.js'
+import { createAppState } from './ui/app-state.js'
+import { el, openSheet, toast } from './ui/dom.js'
+import { importLegacy } from './ui/import-legacy.js'
+import { parseRoute, routeHash } from './ui/router.js'
+import { viewFor } from './ui/views.js'
 
-/** @typedef {import('./ui/types.js').Ctx} Ctx */
+/** @typedef {import('./ui/app-state.js').AppState} AppState */
 
-const ROUTES = /** @type {const} */ ({
-  neu: { label: 'Neue Rechnung', short: 'Neu', render: renderNewInvoice },
-  rechnungen: { label: 'Rechnungen', short: 'Rechnungen', render: renderInvoices },
-  stammdaten: { label: 'Stammdaten', short: 'Stammdaten', render: renderMasterData },
-})
-
-const loaded = loadState()
-const persistent = loaded.persistent
-let saveFailed = false
-
-/** @type {HTMLElement} */
-const app = /** @type {HTMLElement} */ (document.querySelector('#app'))
-/** @type {HTMLElement} */
+const main = /** @type {HTMLElement} */ (document.querySelector('#app'))
 const nav = /** @type {HTMLElement} */ (document.querySelector('#nav'))
-/** @type {HTMLElement} */
-const banner = /** @type {HTMLElement} */ (document.querySelector('#banner'))
-/** @type {HTMLElement} */
-const toast = /** @type {HTMLElement} */ (document.querySelector('#toast'))
+const bannerBox = /** @type {HTMLElement} */ (document.querySelector('#banner'))
 
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-let toastTimer
+/** @type {string[]} */
+const banners = []
+/** @param {string} text */
+function addBanner(text) {
+  banners.push(text)
+  bannerBox.replaceChildren(...banners.map((t) => el('p', { class: 'card error', role: 'alert' }, t)))
+}
 
-/** @type {Ctx} */
-const ctx = {
-  state: loaded.state,
-  save() {
-    const ok = saveState(ctx.state)
-    if (ok !== !saveFailed) {
-      saveFailed = !ok
-      drawBanner()
-    }
-  },
-  go(route) {
-    location.hash = `#/${route}`
-  },
-  refresh() {
-    draw()
-  },
-  notify(text) {
-    toast.textContent = text
-    toast.hidden = false
-    clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => {
-      toast.hidden = true
-    }, 6000)
-  },
+/** @returns {string} Kennung dieses Geräts, einmal erzeugt */
+function deviceId() {
+  try {
+    const stored = localStorage.getItem('rechnung.device-id')
+    if (stored) return stored
+    const id = newId()
+    localStorage.setItem('rechnung.device-id', id)
+    return id
+  } catch {
+    return newId()
+  }
 }
 
 /**
- * @param {string} name
- * @returns {name is keyof typeof ROUTES}
+ * @param {string} key
+ * @returns {unknown}
  */
-function isRoute(name) {
-  return name === 'neu' || name === 'rechnungen' || name === 'stammdaten'
-}
-
-/** @returns {keyof typeof ROUTES} */
-function currentRoute() {
-  const name = location.hash.replace(/^#\/?/, '')
-  return isRoute(name) ? name : 'neu'
-}
-
-/**
- * Legt beim Start die Ansicht fest, wenn die Adresse keine nennt. Ohne
- * Stammdaten ist „Neue Rechnung“ eine Sackgasse – dann gleich dorthin. Das
- * passiert nur einmal: Danach bestimmt allein die Adresse die Ansicht, sonst
- * würde die Seite wegspringen, sobald die Stammdaten vollständig sind.
- */
-function chooseStartRoute() {
-  if (isRoute(location.hash.replace(/^#\/?/, ''))) return
-  const needsSetup = senderMissing(ctx.state.sender).length > 0 && ctx.state.invoices.length === 0
-  history.replaceState(null, '', `#/${needsSetup ? 'stammdaten' : 'neu'}`)
-}
-
-function drawBanner() {
-  const messages = []
-  if (loaded.recovered) {
-    messages.push('Die gespeicherten Daten waren beschädigt. Sie wurden unter „rechnung.v1.broken“ gesichert, die App startet leer.')
+function readLegacy(key) {
+  try {
+    const text = localStorage.getItem(key)
+    return text === null ? null : JSON.parse(text)
+  } catch {
+    return null
   }
-  if (!persistent || saveFailed) {
-    messages.push('Achtung: Die Daten können in diesem Browser nicht gespeichert werden (privates Fenster oder voller Speicher). Lade eine Sicherung unter „Stammdaten“ herunter.')
-  }
-  banner.replaceChildren(...messages.map((text) => el('p', { class: 'card error', role: 'alert' }, text)))
 }
 
-function draw() {
-  const route = currentRoute()
+let renderToken = 0
+/** @param {AppState} app */
+async function render(app) {
+  const token = ++renderToken
+  const route = parseRoute(location.hash)
+  document.documentElement.dataset['area'] = route.area
   nav.replaceChildren(
-    ...Object.entries(ROUTES).map(([key, { label, short }]) =>
-      el(
-        'a',
-        { href: `#/${key}`, 'aria-label': label, ...(key === route ? { 'aria-current': 'page' } : {}) },
-        // Auf sehr schmalen Bildschirmen die Kurzform, damit alle drei Reiter sichtbar bleiben.
-        el('span', { class: 'label-long' }, label),
-        el('span', { class: 'label-short', 'aria-hidden': 'true' }, short),
-      ),
+    el('a', { href: '#/baustelle', ...(route.area === 'baustelle' ? { 'aria-current': 'page' } : {}) }, 'Baustelle'),
+    el('a', { href: '#/buero', ...(route.area === 'buero' ? { 'aria-current': 'page' } : {}) }, 'Büro'),
+  )
+  try {
+    const node = await viewFor(route)(app, route)
+    if (token === renderToken) main.replaceChildren(node)
+  } catch (error) {
+    if (token === renderToken) {
+      main.replaceChildren(el('section', { class: 'view' }, el('p', { class: 'card error', role: 'alert' }, `Fehler: ${error instanceof Error ? error.message : String(error)}`)))
+    }
+  }
+}
+
+/**
+ * Einmalige Frage nach der Besteuerung, solange nur Kleinunternehmer
+ * eingetragen ist.
+ * @param {AppState} app
+ */
+function askTaxMode(app) {
+  const date = el('input', { type: 'date', value: todayISO() })
+  const finish = async (/** @type {boolean} */ regular) => {
+    const company = app.data.company
+    const taxPeriods = regular ? [...company.taxPeriods, { from: date.value || todayISO(), mode: /** @type {const} */ ('regular') }] : company.taxPeriods
+    await app.save([
+      { store: 'settings', op: 'put', record: { ...company, id: 'company', taxPeriods } },
+      { store: 'settings', op: 'put', record: { ...app.data.app, id: 'app', askedTaxMode: true } },
+    ])
+    close()
+  }
+  const close = openSheet(
+    el(
+      'div',
+      { class: 'stack' },
+      el('h2', {}, 'Weist du ab jetzt Umsatzsteuer aus?'),
+      el('p', {}, 'Bis jetzt schreibt die App Rechnungen als Kleinunternehmer ohne Umsatzsteuer. Ab welchem Leistungsdatum gilt die Regelbesteuerung mit 19 %?'),
+      el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Ab Leistungsdatum'), date),
+      el('button', { class: 'btn primary big', type: 'button', onclick: () => finish(true) }, 'Ja, ab diesem Datum'),
+      el('button', { class: 'btn big', type: 'button', onclick: () => finish(false) }, 'Nein, weiter als Kleinunternehmer'),
+      el('p', { class: 'muted' }, 'Lässt sich jederzeit unter Büro → Stammdaten → Firma ändern.'),
     ),
   )
-  app.replaceChildren(ROUTES[route].render(ctx))
 }
 
-// Mehrere Tabs: Jeder Tab hält den Zustand im Speicher und schreibt ihn bei
-// jeder Änderung ganz zurück. Ohne Abgleich würde ein älterer Tab eine im
-// anderen Tab erstellte Rechnung wieder überschreiben. Deshalb übernimmt jeder
-// Tab sofort, was ein anderer gespeichert hat.
-window.addEventListener('storage', (event) => {
-  if (event.key !== null && event.key !== STORAGE_KEY) return
-  ctx.state = loadState().state
-  draw()
-  ctx.notify('In einem anderen Tab wurde etwas geändert – die Ansicht ist aktualisiert.')
-})
+async function start() {
+  const id = deviceId()
+  let persistent = true
+  /** @type {import('./repo.js').Repo} */
+  let repo
+  try {
+    repo = await openIndexedDbRepo({ deviceId: id })
+  } catch {
+    persistent = false
+    repo = createMemoryRepo({ deviceId: id })
+    addBanner('Achtung: In diesem Browser können keine Daten gespeichert werden (privates Fenster oder gesperrte Website-Daten). Alles, was du jetzt eingibst, ist beim Schließen weg.')
+  }
+  /** @type {AppState} */
+  const app = await createAppState({
+    repo,
+    persistent,
+    redraw: () => void render(app),
+    notify: (text, undo) => toast(text, undo ? { label: 'Rückgängig', run: () => void undo() } : undefined),
+  })
 
-window.addEventListener('hashchange', () => {
-  draw()
-  window.scrollTo(0, 0)
+  if (!app.data.app) {
+    const legacy = readLegacy('rechnung.v1')
+    if (legacy !== null) {
+      try {
+        const { warnings } = await importLegacy(app, legacy, readLegacy('rechnung.draft.v1'), id)
+        for (const warning of warnings) addBanner(warning)
+      } catch (error) {
+        addBanner(`Die bisherigen Daten konnten nicht übernommen werden: ${error instanceof Error ? error.message : String(error)} Sie bleiben unverändert im Browser gespeichert.`)
+        await app.save([{ store: 'settings', op: 'put', record: { id: 'app', deviceId: id, migrationError: String(error) } }])
+      }
+    } else {
+      await app.save([{ store: 'settings', op: 'put', record: { id: 'app', deviceId: id } }])
+    }
+  }
+
+  try {
+    await navigator.storage?.persist?.()
+  } catch {
+    // Kein Grund zu scheitern – der Status steht unter Büro → Sicherung.
+  }
+
+  if (!location.hash) history.replaceState(null, '', routeHash({ area: 'baustelle', screen: 'start', params: {} }))
+  window.addEventListener('hashchange', () => {
+    void render(app)
+    window.scrollTo(0, 0)
+  })
+  wireThemeToggle(document.querySelector('#theme'))
+  await render(app)
+  if (!app.data.app?.askedTaxMode && app.data.company.taxPeriods.every((p) => p.mode === 'small')) askTaxMode(app)
+}
+
+start().catch((error) => {
+  addBanner(`Die App konnte nicht starten: ${error instanceof Error ? error.message : String(error)}`)
 })
-wireThemeToggle(document.querySelector('#theme'))
-chooseStartRoute()
-drawBanner()
-draw()
