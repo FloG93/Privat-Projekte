@@ -4,11 +4,11 @@
  * Zwischenstände zurückholen, Gerätestatus.
  */
 
-import { backupFileName, exportAll, readBackupFile, reminderState, restoreAll, restoreSnapshot, takeSnapshot, verifyPayload } from '../../backup.js'
+import { backupFileName, exportAll, readBackupFile, reminderState, restoreAll, restoreSnapshot, verifyPayload } from '../../backup.js'
 import { WrongPasswordError, encryptJson } from '../../crypto.js'
 import { formatDate, todayISO } from '../../format.js'
 import { compact, el, openSheet } from '../dom.js'
-import { importLegacy } from '../import-legacy.js'
+import { restoreLegacy } from '../import-legacy.js'
 import { shareFile } from '../share.js'
 import { officeTabs } from './common.js'
 
@@ -108,10 +108,10 @@ export async function renderOfficeBackup(app) {
           return
         }
         confirmRestore(summary, async () => {
-          await restoreAll(app.repo, result.payload)
+          const { keptIssued } = await restoreAll(app.repo, result.payload)
           await app.reload()
           app.redraw()
-          app.notify('Sicherung eingespielt. Der vorherige Stand liegt als Zwischenstand bereit.')
+          app.notify(`Sicherung eingespielt. Der vorherige Stand liegt als Zwischenstand bereit.${keptIssued.length > 0 ? ` Neuere Rechnungen bleiben: ${keptIssued.join(', ')}.` : ''}`)
         })
       } else {
         if (!apply) {
@@ -119,12 +119,9 @@ export async function renderOfficeBackup(app) {
           return
         }
         confirmRestore('alte Sicherung der ersten Fassung', async () => {
-          await takeSnapshot(app.repo, 'vor dem Einspielen')
-          await app.repo.replaceAll({ snapshots: await app.repo.all('snapshots') })
-          await app.reload()
-          const { warnings } = await importLegacy(app, result.raw, null, app.data.app?.deviceId ?? 'gerät')
+          const { warnings, keptIssued } = await restoreLegacy(app, result.raw, app.data.app?.deviceId ?? 'gerät')
           app.redraw()
-          app.notify(`Alte Sicherung übernommen.${warnings.length > 0 ? ` ${warnings.length} Hinweise.` : ''}`)
+          app.notify(`Alte Sicherung übernommen.${keptIssued.length > 0 ? ` Neuere Rechnungen bleiben: ${keptIssued.join(', ')}.` : ''}${warnings.length > 0 ? ` ${warnings.length} Hinweise.` : ''}`)
         })
       }
     } catch (error) {
@@ -136,8 +133,19 @@ export async function renderOfficeBackup(app) {
   const confirmRestore = (what, run) => {
     const close = openSheet(el('div', { class: 'stack' },
       el('h2', {}, 'Sicherung einspielen?'),
-      el('p', {}, `Ersetzt alle Daten in diesem Browser durch: ${what}. Vorher wird automatisch ein Zwischenstand angelegt.`),
-      el('button', { class: 'btn primary', type: 'button', onclick: async () => { close(); await run() } }, 'Einspielen'),
+      el('p', {}, `Ersetzt die Daten in diesem Browser durch: ${what}. Erstellte Rechnungen, die in der Sicherung fehlen, bleiben mit ihrem PDF erhalten. Vorher wird automatisch ein Zwischenstand angelegt.`),
+      el('button', {
+        class: 'btn primary',
+        type: 'button',
+        onclick: async () => {
+          close()
+          try {
+            await run()
+          } catch (error) {
+            checkStatus.replaceChildren(el('p', { class: 'card error' }, `Nicht eingespielt: ${message(error)}`))
+          }
+        },
+      }, 'Einspielen'),
       el('button', { class: 'btn', type: 'button', onclick: () => close() }, 'Abbrechen')))
   }
 

@@ -43,12 +43,42 @@ export class ImmutableError extends Error {
   }
 }
 
+/** Versuch, eine Rechnungsnummer ein zweites Mal zu vergeben (z. B. zwei Tabs gleichzeitig). */
+export class NumberTakenError extends Error {
+  /** @param {string} number */
+  constructor(number) {
+    super(`Die Rechnungsnummer ${number} ist schon vergeben – inzwischen wurde woanders eine Rechnung erstellt. Bitte noch einmal erstellen.`)
+    this.name = 'NumberTakenError'
+  }
+}
+
+/**
+ * Schreibt die Änderung eine erstellte Rechnung mit Nummer?
+ * @param {Change} change
+ */
+const createsInvoice = (change) =>
+  change.store === 'invoices' && change.op === 'put' && change.record?.['status'] === 'issued' && typeof change.record?.['number'] === 'string' && change.record['number'] !== ''
+
+/**
+ * Vergebene Rechnungsnummern → id.
+ * @param {Iterable<any>} invoices
+ * @returns {Map<string, string>}
+ */
+function issuedNumbers(invoices) {
+  const numbers = new Map()
+  for (const invoice of invoices) {
+    if (invoice?.status === 'issued' && typeof invoice.number === 'string' && invoice.number !== '') numbers.set(invoice.number, invoice.id)
+  }
+  return numbers
+}
+
 /**
  * Prüft die Änderungen und bereitet Schreibvorgänge und Protokoll vor. Wirft,
  * bevor irgendetwas geschrieben ist – so bleibt `apply` atomar.
  * @param {Change[]} changes
  * @param {(store: StoreName, id: string) => StoredRecord | undefined} existing
- * @param {{ seq: number, deviceId: string, at: string, opts: ApplyOptions }} ctx
+ * @param {{ seq: number, deviceId: string, at: string, opts: ApplyOptions, numbers?: Map<string, string> }} ctx
+ *   `numbers`: vergebene Rechnungsnummern → id; nötig, sobald eine Änderung eine Rechnung erstellt
  * @returns {{ writes: { store: StoreName, op: 'put' | 'delete', id: string, record: StoredRecord | null }[], log: LogEntry[], seq: number }}
  */
 function prepare(changes, existing, ctx) {
@@ -65,6 +95,12 @@ function prepare(changes, existing, ctx) {
     const key = `${change.store}\u0000${id}`
     const before = staged.has(key) ? staged.get(key) ?? undefined : existing(change.store, id)
     if (change.store === 'invoices' && before?.['status'] === 'issued' && !ctx.opts.purge) throw new ImmutableError(id)
+    if (createsInvoice(change)) {
+      const number = String(change.record?.['number'])
+      const owner = ctx.numbers?.get(number)
+      if (owner !== undefined && owner !== id) throw new NumberTakenError(number)
+      ctx.numbers?.set(number, id)
+    }
     const rev = (typeof before?.['rev'] === 'number' ? before['rev'] : 0) + 1
     /** @type {StoredRecord | null} */
     let record = null
@@ -111,7 +147,8 @@ export function createMemoryRepo({ deviceId, now = () => new Date() }) {
       return [...store(name).values()].map((r) => structuredClone(r))
     },
     async apply(changes, opts = {}) {
-      const prepared = prepare(changes, (name, id) => store(name).get(id), { seq, deviceId, at: now().toISOString(), opts })
+      const numbers = changes.some(createsInvoice) ? issuedNumbers(store('invoices').values()) : undefined
+      const prepared = prepare(changes, (name, id) => store(name).get(id), { seq, deviceId, at: now().toISOString(), opts, ...(numbers ? { numbers } : {}) })
       for (const write of prepared.writes) {
         if (write.op === 'put') store(write.store).set(write.id, structuredClone(write.record))
         else store(write.store).delete(write.id)
@@ -207,7 +244,12 @@ export async function openIndexedDbRepo({ deviceId, now = () => new Date() }) {
         /** @type {Map<string, any>} */
         const existing = new Map()
         let lastSeq = 0
-        let pending = changes.length + 1
+        // Nummern in derselben Transaktion lesen: Ein zweiter Tab wartet, bis
+        // diese fertig ist, und sieht dann die schon vergebene Nummer.
+        const checkNumbers = changes.some(createsInvoice) && names.includes('invoices')
+        /** @type {Map<string, string> | undefined} */
+        let numbers
+        let pending = changes.length + 1 + (checkNumbers ? 1 : 0)
         let failed = false
         const fail = (/** @type {unknown} */ error) => {
           if (failed) return
@@ -222,7 +264,7 @@ export async function openIndexedDbRepo({ deviceId, now = () => new Date() }) {
         const proceed = () => {
           if (failed || --pending > 0) return
           try {
-            const prepared = prepare(changes, (name, id) => existing.get(`${name}\u0000${id}`), { seq: lastSeq, deviceId, at: now().toISOString(), opts })
+            const prepared = prepare(changes, (name, id) => existing.get(`${name}\u0000${id}`), { seq: lastSeq, deviceId, at: now().toISOString(), opts, ...(numbers ? { numbers } : {}) })
             for (const write of prepared.writes) {
               const target = tx.objectStore(write.store)
               if (write.op === 'put') target.put(write.record)
@@ -238,6 +280,13 @@ export async function openIndexedDbRepo({ deviceId, now = () => new Date() }) {
         }
         tx.onerror = () => fail(tx.error)
         tx.onabort = () => fail(tx.error ?? new Error('Transaktion abgebrochen'))
+        if (checkNumbers) {
+          const all = tx.objectStore('invoices').getAll()
+          all.onsuccess = () => {
+            numbers = issuedNumbers(all.result)
+            proceed()
+          }
+        }
         const cursor = tx.objectStore('log').openCursor(null, 'prev')
         cursor.onsuccess = () => {
           lastSeq = cursor.result ? Number(cursor.result.key) : 0

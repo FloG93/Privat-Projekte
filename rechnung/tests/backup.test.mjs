@@ -63,6 +63,32 @@ describe('Einspielen', () => {
     assert.equal(snapshots.length, 1)
     assert.equal(snapshots[0].reason, 'vor dem Einspielen')
   })
+  it('eine ältere Sicherung löscht keine danach erstellten Rechnungen', async () => {
+    // Sonst wären Rechnung und archiviertes PDF weg und die nächste Rechnung
+    // bekäme eine Nummer, die ein Kunde schon hat.
+    const device = await filledRepo()
+    const older = await exportAll(device)
+    await device.apply([
+      { store: 'invoices', op: 'put', record: { id: 'r2', status: 'issued', number: '2026-002', pdfId: 'p2' } },
+      { store: 'pdfs', op: 'put', record: { id: 'p2', invoiceId: 'r2', sha256: 'x', data: '' } },
+      { store: 'payments', op: 'put', record: { id: 'z2', invoiceId: 'r2', date: '2026-12-01', cents: 100 } },
+      { store: 'invoices', op: 'put', record: { id: 'o2', status: 'open', positions: [] } },
+    ])
+    const result = await restoreAll(device, older)
+    assert.deepEqual(result.keptIssued, ['2026-002'])
+    assert.deepEqual((await device.all('invoices')).map((i) => i.id).sort(), ['o1', 'r1', 'r2'])
+    assert.deepEqual((await device.all('pdfs')).map((p) => p.id).sort(), ['p1', 'p2'])
+    assert.deepEqual((await device.all('payments')).map((p) => p.id), ['z2'])
+  })
+  it('eine fremde Sicherung mit denselben Nummern wird nicht eingespielt', async () => {
+    // Beides sind verschickte Rechnungen: weder löschen noch doppelte Nummern.
+    const device = createMemoryRepo({ deviceId: 'handy' })
+    await device.apply([{ store: 'invoices', op: 'put', record: { id: 'hier', status: 'issued', number: '2026-001' } }])
+    const foreign = await exportAll(await filledRepo())
+    await assert.rejects(restoreAll(device, foreign), /2026-001/)
+    assert.deepEqual((await device.all('invoices')).map((i) => i.id), ['hier'])
+    assert.equal((await device.all('snapshots')).length, 0)
+  })
 })
 
 describe('Sicherungsdatei lesen', () => {

@@ -90,13 +90,45 @@ export async function verifyPayload(payload) {
 /**
  * Spielt eine Sicherung ein. Vorher entsteht ein Zwischenstand; die
  * Zwischenstände selbst bleiben erhalten.
+ *
+ * Erstellte Rechnungen bleiben immer erhalten – auch die, die nach der
+ * Sicherung entstanden sind und in ihr fehlen (mit PDF und Zahlungen). Sonst
+ * ginge beim Einspielen einer älteren Sicherung das Archiv verloren und eine
+ * schon verschickte Nummer würde neu vergeben. Gehört eine Nummer hier zu
+ * einer anderen Rechnung als in der Sicherung (fremde Sicherung), wird nichts
+ * eingespielt.
  * @param {Repo} repo
  * @param {Payload} payload
+ * @returns {Promise<{ keptIssued: string[] }>} Nummern der behaltenen Rechnungen
  */
 export async function restoreAll(repo, payload) {
+  /** @type {any[]} */
+  const incoming = payload.stores.invoices ?? []
+  const incomingIds = new Set(incoming.map((i) => i.id))
+  const kept = (await repo.all('invoices')).filter((i) => i.status === 'issued' && !incomingIds.has(i.id))
+  const incomingNumbers = new Set(incoming.filter((i) => i.status === 'issued').map((i) => i.number))
+  const clashes = kept.map((i) => i.number).filter((n) => incomingNumbers.has(n)).sort()
+  if (clashes.length > 0) {
+    throw new Error(`Die Sicherung passt nicht zu diesem Gerät: Die Nummern ${clashes.join(', ')} gehören hier zu anderen erstellten Rechnungen. Es wurde nichts verändert.`)
+  }
   await takeSnapshot(repo, 'vor dem Einspielen')
   const snapshots = await repo.all('snapshots')
-  await repo.replaceAll({ ...payload.stores, snapshots })
+  const keptIds = new Set(kept.map((i) => i.id))
+  /** @param {'pdfs' | 'payments'} name @param {(record: any) => boolean} belongs */
+  const keep = async (name, belongs) => {
+    /** @type {any[]} */
+    const restored = payload.stores[name] ?? []
+    const ids = new Set(restored.map((r) => r.id))
+    return [...restored, ...(await repo.all(name)).filter((r) => belongs(r) && !ids.has(r.id))]
+  }
+  await repo.replaceAll({
+    ...payload.stores,
+    invoices: [...incoming, ...kept],
+    pdfs: await keep('pdfs', (p) => keptIds.has(p.invoiceId)),
+    payments: await keep('payments', (p) => keptIds.has(p.invoiceId)),
+    snapshots,
+  })
+  return { keptIssued: kept.map((i) => String(i.number)) }
 }
 
 /**

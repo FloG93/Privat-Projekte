@@ -130,6 +130,12 @@ describe('Storno und Zustand', () => {
     assert.equal(invoiceState(issued, [issued], [{ id: 'z', invoiceId: issued.id, date: '2026-12-05', cents: 10000 }], '2026-12-31'), 'overdue')
     assert.equal(invoiceState(newOpenInvoice('k1'), [], [], '2026-12-31'), 'open')
   })
+  it('eine Rechnung wird nur einmal storniert, eine Stornorechnung gar nicht', () => {
+    // Doppelklick oder ein zweiter Tab mit veralteten Daten
+    assert.throws(() => buildCancellation(issued, { company, invoices: [issued, storno], issueDate: '2026-12-11', now: ctx.now }), /schon storniert/)
+    assert.throws(() => buildCancellation(storno, { company, invoices: [issued, storno], issueDate: '2026-12-11', now: ctx.now }), /Stornorechnung/)
+    assert.throws(() => buildCancellation({ ...newOpenInvoice('k1') }, { company, invoices: [], issueDate: '2026-12-11', now: ctx.now }), /nicht erstellt/)
+  })
   it('Storno einer Kleinunternehmer-Rechnung bleibt Kleinunternehmer', () => {
     const inv = newOpenInvoice('k1')
     inv.positions.push(positionFromEntry(hecke, 2, '2026-11-20'))

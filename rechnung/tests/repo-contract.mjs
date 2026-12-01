@@ -4,7 +4,7 @@
  * `openIndexedDbRepo` laufen (Browser-Probe, nicht im Repo).
  */
 
-import { ImmutableError } from '../js/repo.js'
+import { ImmutableError, NumberTakenError } from '../js/repo.js'
 
 /** @typedef {import('../js/repo.js').Repo} Repo */
 /** @typedef {(opts: { deviceId: string, now: () => Date }) => Promise<Repo>} MakeRepo */
@@ -87,6 +87,29 @@ export const repoCases = [
       }
       await repo.apply([{ store: 'invoices', op: 'delete', id: 'o1' }], { purge: true })
       expect((await repo.get('invoices', 'o1')) === undefined, 'purge löscht nicht')
+    },
+  },
+  {
+    // Zwei Tabs erstellen gleichzeitig je eine Rechnung aus veralteten Daten:
+    // Die zweite darf die Nummer nicht noch einmal vergeben (§ 14 UStG).
+    name: 'eine Rechnungsnummer wird nur einmal vergeben',
+    run: async (make) => {
+      const repo = await make({ deviceId: 'handy', now: clock() })
+      await repo.apply([{ store: 'invoices', op: 'put', record: { id: 'a', status: 'issued', number: '2026-001' } }])
+      await repo.apply([{ store: 'invoices', op: 'put', record: { id: 'b', status: 'open', number: null } }])
+      let thrown = null
+      try {
+        await repo.apply([
+          { store: 'invoices', op: 'put', record: { id: 'b', status: 'issued', number: '2026-001' } },
+          { store: 'pdfs', op: 'put', record: { id: 'pdf-b' } },
+        ])
+      } catch (error) {
+        thrown = error
+      }
+      expect(thrown instanceof NumberTakenError, 'NumberTakenError erwartet')
+      expect(/** @type {any} */ (await repo.get('invoices', 'b'))?.status === 'open', 'trotzdem erstellt')
+      expect((await repo.get('pdfs', 'pdf-b')) === undefined, 'nicht atomar')
+      await repo.apply([{ store: 'invoices', op: 'put', record: { id: 'b', status: 'issued', number: '2026-002' } }])
     },
   },
   {

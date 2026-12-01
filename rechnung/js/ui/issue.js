@@ -53,6 +53,9 @@ async function store(app, issued, pdf) {
  * @returns {Promise<Invoice>}
  */
 export async function issueAndArchive(app, invoiceId, issueDate) {
+  // Frisch laden: Ein anderer Tab kann inzwischen eine Nummer vergeben haben.
+  // Bleibt trotzdem ein Wettlauf, weist die Ablage die Nummer ab (NumberTakenError).
+  await app.reload()
   const open = app.data.invoices.find((i) => i.id === invoiceId && i.status === 'open')
   if (!open) throw new Error('Diese offene Rechnung gibt es nicht mehr.')
   const customer = app.data.customers.find((c) => c.id === open.customerId)
@@ -70,6 +73,7 @@ export async function issueAndArchive(app, invoiceId, issueDate) {
  * @returns {Promise<Invoice>}
  */
 export async function cancelAndArchive(app, original, issueDate) {
+  await app.reload()
   const storno = buildCancellation(original, { company: app.data.company, invoices: app.data.invoices, issueDate })
   const pdf = await buildPdfRecord(storno, original)
   await store(app, storno, pdf)

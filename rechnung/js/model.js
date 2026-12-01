@@ -441,6 +441,10 @@ export function issueInvoice(invoice, ctx) {
  * @returns {Invoice}
  */
 export function buildCancellation(original, ctx) {
+  if (original.status !== 'issued') throw new Error('Diese Rechnung ist noch nicht erstellt.')
+  if (original.cancels !== null) throw new Error('Eine Stornorechnung lässt sich nicht stornieren.')
+  const existing = ctx.invoices.find((other) => other.cancels === original.id)
+  if (existing) throw new Error(`Diese Rechnung ist schon storniert (${existing.number ?? 'Storno'}).`)
   const taxMode = original.taxMode ?? 'small'
   const positions = copyPositions(original.positions, '').map((p, index) => ({
     ...p,
