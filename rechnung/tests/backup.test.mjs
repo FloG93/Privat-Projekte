@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { describe, it } from 'node:test'
+import {
+  backupFileName, exportAll, readBackupFile, reminderState, restoreAll, restoreSnapshot, shouldSnapshot, takeSnapshot, verifyPayload,
+} from '../js/backup.js'
+import { bytesToBase64, encryptJson, sha256Hex } from '../js/crypto.js'
+import { createMemoryRepo } from '../js/repo.js'
+
+const pdfBytes = new TextEncoder().encode('%PDF-1.3 Beispiel')
+
+async function filledRepo() {
+  const repo = createMemoryRepo({ deviceId: 'handy' })
+  await repo.apply([
+    { store: 'customers', op: 'put', record: { id: 'k1', name: 'Familie Berger' } },
+    { store: 'invoices', op: 'put', record: { id: 'r1', status: 'issued', number: '2026-001', pdfId: 'p1' } },
+    { store: 'invoices', op: 'put', record: { id: 'o1', status: 'open', positions: [] } },
+    { store: 'pdfs', op: 'put', record: { id: 'p1', invoiceId: 'r1', sha256: await sha256Hex(pdfBytes), data: bytesToBase64(pdfBytes) } },
+  ])
+  return repo
+}
+
+describe('Export und Prüfung', () => {
+  it('exportiert alle Speicher außer Zwischenständen', async () => {
+    const repo = await filledRepo()
+    await takeSnapshot(repo, 'test')
+    const payload = await exportAll(repo)
+    assert.deepEqual([payload.format, payload.version], ['rechnung-daten', 1])
+    assert.deepEqual(Object.keys(payload.stores).sort(), ['catalog', 'customers', 'invoices', 'log', 'payments', 'pdfs', 'settings'])
+    assert.equal(payload.stores.invoices?.length, 2)
+  })
+  it('eine vollständige Sicherung ist in Ordnung', async () => {
+    const result = await verifyPayload(await exportAll(await filledRepo()))
+    assert.deepEqual(result, { ok: true, counts: { invoices: 2, customers: 1, pdfs: 1 }, problems: [] })
+  })
+  it('findet ein verändertes und ein fehlendes PDF', async () => {
+    const payload = await exportAll(await filledRepo())
+    const changed = structuredClone(payload)
+    const pdf = changed.stores.pdfs?.[0]
+    if (pdf) pdf.data = bytesToBase64(new TextEncoder().encode('%PDF-1.3 gefälscht'))
+    const changedResult = await verifyPayload(changed)
+    assert.equal(changedResult.ok, false)
+    assert.ok(changedResult.problems.some((p) => p.includes('2026-001') && p.includes('verändert')))
+    const missing = structuredClone(payload)
+    missing.stores.pdfs = []
+    assert.ok((await verifyPayload(missing)).problems.some((p) => p.includes('2026-001') && p.includes('fehlt')))
+  })
+  it('weist Unsinn ab', async () => {
+    assert.equal((await verifyPayload({ format: 'x' })).ok, false)
+    assert.equal((await verifyPayload(null)).ok, false)
+  })
+})
+
+describe('Einspielen', () => {
+  it('stellt den Stand wieder her und legt vorher einen Zwischenstand an', async () => {
+    const source = await filledRepo()
+    const payload = await exportAll(source)
+    const target = createMemoryRepo({ deviceId: 'pc' })
+    await target.apply([{ store: 'customers', op: 'put', record: { id: 'alt', name: 'Alt' } }])
+    await restoreAll(target, payload)
+    assert.deepEqual((await target.all('customers')).map((c) => c.id), ['k1'])
+    const snapshots = await target.all('snapshots')
+    assert.equal(snapshots.length, 1)
+    assert.equal(snapshots[0].reason, 'vor dem Einspielen')
+  })
+})
+
+describe('Sicherungsdatei lesen', () => {
+  it('verschlüsselte Sicherung mit Passwort', async () => {
+    const payload = await exportAll(await filledRepo())
+    const text = JSON.stringify(await encryptJson(payload, 'pw', 1000))
+    const result = await readBackupFile(text, 'pw')
+    assert.equal(result.kind, 'payload')
+    await assert.rejects(() => readBackupFile(text, null), /Passwort/)
+  })
+  it('alte Sicherung der ersten Fassung', async () => {
+    const text = await readFile(new URL('./fixtures/rechnung-v1.json', import.meta.url), 'utf8')
+    const result = await readBackupFile(text, null)
+    assert.equal(result.kind, 'legacy')
+  })
+  it('unverschlüsselte neue Sicherung und Unsinn werden abgelehnt', async () => {
+    const payload = await exportAll(await filledRepo())
+    await assert.rejects(() => readBackupFile(JSON.stringify(payload), null), /unverschlüsselt/i)
+    await assert.rejects(() => readBackupFile('kein json', null), /keine Sicherung dieser App/)
+    await assert.rejects(() => readBackupFile('{"a":1}', null), /keine Sicherung dieser App/)
+  })
+  it('Dateiname', () => {
+    assert.equal(backupFileName('2026-12-01'), 'rechnung-sicherung-2026-12-01.rsich')
+  })
+})
+
+describe('Zwischenstände', () => {
+  it('höchstens 30 bleiben, der älteste geht', async () => {
+    const repo = await filledRepo()
+    for (let i = 0; i < 31; i++) await takeSnapshot(repo, `Nr. ${i}`, new Date(Date.UTC(2026, 11, 1, 0, i)))
+    const snapshots = await repo.all('snapshots')
+    assert.equal(snapshots.length, 30)
+    assert.ok(!snapshots.some((s) => s.reason === 'Nr. 0'))
+    assert.equal((await repo.logSince(0)).filter((e) => e.store === 'snapshots').length, 0)
+  })
+  it('ein Zwischenstand enthält keine PDFs', async () => {
+    const repo = await filledRepo()
+    await takeSnapshot(repo, 'x')
+    const [snapshot] = await repo.all('snapshots')
+    assert.equal(snapshot.stores.pdfs, undefined)
+    assert.equal(snapshot.stores.customers.length, 1)
+  })
+  it('Zurückholen setzt Stammdaten und offene Rechnungen zurück, erstellte bleiben', async () => {
+    const repo = await filledRepo()
+    await takeSnapshot(repo, 'vorher')
+    await repo.apply([
+      { store: 'customers', op: 'put', record: { id: 'k1', name: 'Falsch geändert' } },
+      { store: 'customers', op: 'put', record: { id: 'k2', name: 'Neu' } },
+      { store: 'invoices', op: 'put', record: { id: 'r2', status: 'issued', number: '2026-002' } },
+    ])
+    const [snapshot] = await repo.all('snapshots')
+    const result = await restoreSnapshot(repo, snapshot.id)
+    assert.deepEqual((await repo.all('customers')).map((c) => c.name), ['Familie Berger'])
+    assert.ok(await repo.get('invoices', 'r2'), 'erstellte Rechnung darf nicht verschwinden')
+    assert.deepEqual(result.keptIssued, ['2026-002'])
+  })
+  it('shouldSnapshot: nur bei Änderung, höchstens stündlich', () => {
+    const now = new Date('2026-12-01T10:00:00Z')
+    assert.equal(shouldSnapshot('2026-12-01T09:00:00.000Z', null, now), false)
+    assert.equal(shouldSnapshot('2026-12-01T09:01:00.000Z', '2026-12-01T09:30:00.000Z', now), false)
+    assert.equal(shouldSnapshot('2026-12-01T09:00:00.000Z', '2026-12-01T09:30:00.000Z', now), true)
+    assert.equal(shouldSnapshot('2026-12-01T09:00:00.000Z', '2026-12-01T08:30:00.000Z', now), false)
+    assert.equal(shouldSnapshot(null, '2026-12-01T09:30:00.000Z', now), true)
+  })
+})
+
+describe('Erinnerung', () => {
+  it('ok, fällig ab 7, überfällig ab 14 Tagen oder ohne Sicherung', () => {
+    assert.equal(reminderState(null, '2026-12-01'), 'overdue')
+    assert.equal(reminderState('2026-11-25T18:00:00.000Z', '2026-12-01'), 'ok')
+    assert.equal(reminderState('2026-11-24', '2026-12-01'), 'due')
+    assert.equal(reminderState('2026-11-17', '2026-12-01'), 'overdue')
+  })
+})

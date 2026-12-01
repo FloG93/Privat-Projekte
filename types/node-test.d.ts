@@ -15,7 +15,7 @@ declare module 'node:test' {
 }
 
 declare module 'node:assert/strict' {
-  type ErrorMatcher = RegExp | ErrorConstructor | ((error: unknown) => boolean)
+  type ErrorMatcher = RegExp | ErrorConstructor | (new (...args: any[]) => Error) | ((error: unknown) => boolean)
 
   interface AssertStrict {
     (value: unknown, message?: string): asserts value
