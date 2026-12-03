@@ -1,100 +1,164 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { addDays, todayISO } from '../../rechnung/js/format.js'
+import { todayISO } from '../../rechnung/js/format.js'
 import { invoiceState, paidCents } from '../../rechnung/js/model.js'
+import { ImmutableError } from '../../rechnung/js/repo.js'
 import { yearStats } from '../../rechnung/js/stats.js'
-import { cancelInvoice, customerDeletable, deleteOpen, hasIssued, listRows, recordPayment, undoPayments, yearsOf } from '../js/buero-logic.js'
-import { seed } from '../js/buero-store.js'
+import { backupFileName, exportAll, readBackupFile, restoreAll, verifyPayload, takeSnapshot, restoreSnapshot } from '../../rechnung/js/backup.js'
+import { encryptJson } from '../../rechnung/js/crypto.js'
+import { cancelAndArchive, issueAndArchive, archivedPdf } from '../js/issue-v2.js'
+import { customerDeleteChanges, deleteOpenChanges, hasIssued, listRows, paymentChanges, recreateChanges, undoPaymentChanges, yearsOf } from '../js/buero-logic.js'
+import { deps, freshApp } from './helpers.mjs'
 
 const today = todayISO()
-const state = (/** @type {ReturnType<typeof seed>} */ d, /** @type {import('../js/buero-store.js').Invoice} */ i) => invoiceState(i, d.invoices, d.payments, today)
+/** @param {Awaited<ReturnType<typeof freshApp>>} app @param {string} s */
+const find = (app, s) => app.data.invoices.find((i) => invoiceState(i, app.data.invoices, app.data.payments, today) === s)
 
-describe('Büro-Demodaten', () => {
-  it('enthalten alle Zustände aus dem Briefing', () => {
-    const d = seed()
-    const states = new Set(d.invoices.map((i) => state(d, i)))
+describe('Gemeinsame Ablage: Demodaten', () => {
+  it('enthalten alle Zustände aus dem Briefing, jede erstellte Rechnung hat ihr PDF', async () => {
+    const app = await freshApp()
+    const states = new Set(app.data.invoices.map((i) => invoiceState(i, app.data.invoices, app.data.payments, today)))
     for (const s of ['open', 'issued', 'paid', 'overdue', 'cancelled', 'cancellation']) assert.ok(states.has(/** @type {any} */ (s)), s)
+    const pdfs = await app.repo.all('pdfs')
+    for (const i of app.data.invoices.filter((x) => x.status === 'issued')) assert.ok(pdfs.some((p) => p.invoiceId === i.id), i.number ?? '')
   })
-  it('Filter und Jahr', () => {
-    const d = seed()
-    const y = yearsOf(d, today)[0] ?? 0
-    const all = listRows(d, { filter: 'all', year: y }, today)
-    assert.ok(all.length >= 5)
-    assert.ok(listRows(d, { filter: 'open', year: y }, today).every((r) => r.state === 'open'))
-    assert.ok(listRows(d, { filter: 'unpaid', year: y }, today).every((r) => r.state === 'issued' || r.state === 'overdue'))
-    assert.ok(listRows(d, { filter: 'paid', year: y }, today).every((r) => r.state === 'paid'))
+  it('Filter und Jahr', async () => {
+    const { data } = await freshApp()
+    const y = yearsOf(data, today)[0] ?? 0
+    assert.ok(listRows(data, { filter: 'all', year: y }, today).length >= 5)
+    assert.ok(listRows(data, { filter: 'open', year: y }, today).every((r) => r.state === 'open'))
+    assert.ok(listRows(data, { filter: 'unpaid', year: y }, today).every((r) => r.state === 'issued' || r.state === 'overdue'))
+    assert.ok(listRows(data, { filter: 'paid', year: y }, today).every((r) => r.state === 'paid'))
   })
 })
 
 describe('Zahlung', () => {
-  it('erfassen, Überzahlung abweisen, zurücknehmen', () => {
-    const d = seed()
-    const inv = d.invoices.find((i) => state(d, i) === 'overdue')
+  it('erfassen, Überzahlung abweisen, zurücknehmen', async () => {
+    const app = await freshApp()
+    const inv = find(app, 'overdue')
     assert.ok(inv?.totals)
     const gross = inv.totals.gross
-    assert.match(recordPayment(d, inv.id, today, gross + 1) ?? '', /höher/)
-    assert.match(recordPayment(d, inv.id, 'morgen', 100) ?? '', /Datum/)
-    assert.equal(recordPayment(d, inv.id, today, gross), null)
-    assert.equal(state(d, inv), 'paid')
-    undoPayments(d, inv.id)
-    assert.equal(paidCents(inv.id, d.payments), 0)
-    assert.equal(state(d, inv), 'overdue')
+    assert.match(paymentChanges(app.data, inv.id, today, gross + 1).error ?? '', /höher/)
+    assert.match(paymentChanges(app.data, inv.id, 'morgen', 100).error ?? '', /Datum/)
+    await app.save(paymentChanges(app.data, inv.id, today, gross).changes)
+    assert.equal(invoiceState(inv, app.data.invoices, app.data.payments, today), 'paid')
+    await app.save(undoPaymentChanges(app.data, inv.id))
+    assert.equal(paidCents(inv.id, app.data.payments), 0)
   })
-  it('Teilzahlung lässt die Rechnung unbezahlt', () => {
-    const d = seed()
-    const inv = d.invoices.find((i) => state(d, i) === 'issued')
-    assert.ok(inv?.totals)
-    assert.equal(recordPayment(d, inv.id, today, 1000), null)
-    assert.notEqual(state(d, inv), 'paid')
+  it('Teilzahlung lässt die Rechnung unbezahlt', async () => {
+    const app = await freshApp()
+    const inv = find(app, 'issued')
+    assert.ok(inv)
+    await app.save(paymentChanges(app.data, inv.id, today, 1000).changes)
+    assert.notEqual(invoiceState(inv, app.data.invoices, app.data.payments, today), 'paid')
   })
 })
 
-describe('Storno', () => {
-  it('Storno erzeugt Stornorechnung mit negativen Mengen, Original wird „storniert“', () => {
-    const d = seed()
-    const inv = d.invoices.find((i) => state(d, i) === 'issued')
+describe('Erstellte Rechnungen sind unveränderbar (Ablage)', () => {
+  it('Ändern und Löschen wird abgewiesen', async () => {
+    const app = await freshApp()
+    const inv = find(app, 'issued')
     assert.ok(inv)
-    const before = d.invoices.length
-    assert.equal(cancelInvoice(d, inv.id, today, false), null)
-    assert.equal(d.invoices.length, before + 1)
-    assert.equal(state(d, inv), 'cancelled')
-    assert.ok(d.invoices.at(-1)?.positions.every((p) => p.quantity < 0))
-    assert.match(cancelInvoice(d, inv.id, today, false) ?? '', /schon storniert/)
+    await assert.rejects(app.save([{ store: 'invoices', op: 'put', record: { ...inv, title: 'x' } }]), ImmutableError)
+    await assert.rejects(app.save([{ store: 'invoices', op: 'delete', id: inv.id }]), ImmutableError)
   })
-  it('Stornieren und neu erstellen legt eine offene Kopie an', () => {
-    const d = seed()
-    const inv = d.invoices.find((i) => state(d, i) === 'overdue')
+  it('Änderungsprotokoll: lückenlos und enthält die Demodaten', async () => {
+    const app = await freshApp()
+    const log = await app.repo.logSince(0)
+    assert.ok(log.length > 30)
+    assert.deepEqual(log.map((e) => e.seq), log.map((_, n) => n + 1))
+  })
+})
+
+describe('Rechnung erstellen und stornieren (mit PDF-Archiv)', () => {
+  it('Erstellen vergibt die nächste Nummer und archiviert das PDF mit Prüfwert', async () => {
+    const app = await freshApp()
+    const open = app.data.invoices.find((i) => i.status === 'open')
+    assert.ok(open)
+    const issued = await issueAndArchive(app, open.id, today, deps)
+    assert.match(issued.number ?? '', /^\d{4}-\d{3}$/)
+    await app.reload()
+    const { blob } = await archivedPdf(app, issued)
+    assert.ok(blob.size > 5000)
+    assert.equal(app.data.invoices.find((i) => i.id === open.id)?.status, 'issued')
+    assert.ok((await app.repo.all('snapshots')).some((s) => String(s.reason).includes(issued.number ?? '?')))
+  })
+  it('Storno erzeugt Stornorechnung mit negativen Mengen, Original wird „storniert“', async () => {
+    const app = await freshApp()
+    const inv = find(app, 'issued')
     assert.ok(inv)
-    const opens = d.invoices.filter((i) => i.status === 'open').length
-    cancelInvoice(d, inv.id, today, true)
-    assert.equal(d.invoices.filter((i) => i.status === 'open').length, opens + 1)
+    const storno = await cancelAndArchive(app, inv, today, deps)
+    await app.reload()
+    assert.equal(invoiceState(inv, app.data.invoices, app.data.payments, today), 'cancelled')
+    assert.ok(storno.positions.every((p) => p.quantity < 0))
+    await assert.rejects(cancelAndArchive(app, inv, today, deps), /schon storniert/)
   })
-  it('Statistik zählt Original und Storno nicht', () => {
-    const d = seed()
+  it('Stornieren und neu erstellen legt eine offene Kopie an', async () => {
+    const app = await freshApp()
+    const inv = find(app, 'overdue')
+    assert.ok(inv)
+    const opens = app.data.invoices.filter((i) => i.status === 'open').length
+    await app.save(recreateChanges(app.data, inv.id, today))
+    assert.equal(app.data.invoices.filter((i) => i.status === 'open').length, opens + 1)
+  })
+  it('Statistik zählt Original und Storno nicht', async () => {
+    const app = await freshApp()
     const y = Number(today.slice(0, 4))
-    const before = yearStats(d.invoices, d.payments, y, today).revenueNet
-    const inv = d.invoices.find((i) => state(d, i) === 'issued' && i.totals && i.date?.startsWith(String(y)))
+    const before = yearStats(app.data.invoices, app.data.payments, y, today).revenueNet
+    const inv = app.data.invoices.find((i) => invoiceState(i, app.data.invoices, app.data.payments, today) === 'issued' && i.totals && i.date?.startsWith(String(y)))
     if (!inv?.totals) return
-    cancelInvoice(d, inv.id, today, false)
-    assert.equal(yearStats(d.invoices, d.payments, y, today).revenueNet, before - inv.totals.net)
+    await cancelAndArchive(app, inv, today, deps)
+    await app.reload()
+    assert.equal(yearStats(app.data.invoices, app.data.payments, y, today).revenueNet, before - inv.totals.net)
   })
-  it('offene löschen ja, erstellte nie', () => {
-    const d = seed()
-    const open = d.invoices.find((i) => i.status === 'open')
-    const issued = d.invoices.find((i) => i.status === 'issued')
+  it('offene löschen ja, erstellte nie', async () => {
+    const app = await freshApp()
+    const open = app.data.invoices.find((i) => i.status === 'open')
+    const issued = find(app, 'issued')
     assert.ok(open && issued)
-    assert.equal(deleteOpen(d, issued.id), false)
-    assert.equal(deleteOpen(d, open.id), true)
+    assert.deepEqual(deleteOpenChanges(app.data, issued.id), [])
+    await app.save(deleteOpenChanges(app.data, open.id))
+    assert.ok(!app.data.invoices.some((i) => i.id === open.id))
   })
 })
 
 describe('Kunden', () => {
-  it('mit erstellter Rechnung nicht löschbar (8 Jahre), ohne schon', () => {
-    const d = seed()
-    const withInv = d.customers.find((c) => hasIssued(d, c.id))
-    const without = d.customers.find((c) => !hasIssued(d, c.id))
+  it('mit erstellter Rechnung nicht löschbar (8 Jahre), ohne schon', async () => {
+    const app = await freshApp()
+    const withInv = app.data.customers.find((c) => hasIssued(app.data, c.id))
+    const without = app.data.customers.find((c) => !hasIssued(app.data, c.id))
     assert.ok(withInv && without)
-    assert.equal(customerDeletable(d, withInv.id, today), false)
-    assert.equal(customerDeletable(d, without.id, addDays(today, 0)), true)
+    assert.equal(customerDeleteChanges(app.data, [], withInv.id, today).changes.length, 0)
+    const del = customerDeleteChanges(app.data, [], without.id, today)
+    await app.save(del.changes, { purge: del.purge })
+    assert.ok(!app.data.customers.some((c) => c.id === without.id))
+  })
+})
+
+describe('Sicherung und Zwischenstände (Fachlogik der App)', () => {
+  it('Sicherung erstellen, prüfen, mit falschem Passwort abweisen, einspielen', async () => {
+    const app = await freshApp()
+    const payload = await exportAll(app.repo)
+    const v = await verifyPayload(payload)
+    assert.ok(v.ok, v.problems.join(' '))
+    const env = await encryptJson(payload, 'geheim1234', 1000)
+    assert.match(backupFileName(today), /\.rsich$/)
+    await assert.rejects(readBackupFile(JSON.stringify(env), 'falsch'))
+    const read = await readBackupFile(JSON.stringify(env), 'geheim1234')
+    assert.equal(read.kind, 'payload')
+    if (read.kind === 'payload') await restoreAll(app.repo, read.payload)
+    await app.reload()
+    assert.ok(app.data.invoices.length >= 8)
+  })
+  it('Zwischenstand zurückholen', async () => {
+    const app = await freshApp()
+    const inv = find(app, 'overdue')
+    assert.ok(inv?.totals)
+    await takeSnapshot(app.repo, 'Test')
+    await app.save(paymentChanges(app.data, inv.id, today, inv.totals.gross).changes)
+    const snap = (await app.repo.all('snapshots'))[0]
+    await restoreSnapshot(app.repo, snap.id)
+    await app.reload()
+    assert.equal(paidCents(inv.id, app.data.payments), 0)
   })
 })

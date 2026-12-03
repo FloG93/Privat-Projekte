@@ -1,16 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { describe, it } from 'node:test'
 import { buildSamples } from './pdf-samples.mjs'
 
-// jsPDF liegt als UMD-Datei in einem „type: module“-Paket, deshalb von Hand laden.
-const code = await readFile(new URL('../../rechnung/vendor/jspdf/jspdf.umd.min.js', import.meta.url), 'utf8')
-/** @type {{ exports: any }} */
-const mod = { exports: {} }
-new Function('module', 'exports', 'self', code)(mod, mod.exports, globalThis)
-const JsPdf = mod.exports.jsPDF ?? mod.exports
-const b64 = async (/** @type {string} */ f) => /** @type {any} */ (await readFile(new URL(`../../rechnung/vendor/fonts/${f}`, import.meta.url))).toString('base64')
-const fonts = { regular: await b64('NotoSans-Regular.ttf'), bold: await b64('NotoSans-Bold.ttf') }
+import { JsPdf, fonts } from './helpers.mjs'
 
 describe('Rechnungs-PDF V2', () => {
   const samples = new Map(buildSamples(JsPdf, fonts))

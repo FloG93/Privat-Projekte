@@ -12,7 +12,7 @@ import { yearStats } from '../../rechnung/js/stats.js'
 import { retentionEnds, customerExtract } from '../../rechnung/js/privacy.js'
 import { listRows, yearsOf, customerDeletable, hasIssued } from './buero-logic.js'
 
-/** @typedef {import('./buero-store.js').Data} Data */
+/** @typedef {import('../../rechnung/js/ui/app-state.js').Data} Data */
 
 const KIND_LABEL = { work: 'Arbeit', material: 'Material', travel: 'Anfahrt', disposal: 'Entsorgung' }
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
@@ -137,11 +137,11 @@ export function s14(s) {
   </div>`
 }
 
-/** 15 Firma. @param {{ d: Data, saved: boolean }} s */
+/** 15 Firma. @param {{ d: Data }} s */
 export function s15(s) {
   const c = s.d.company
   const ibanBad = c.iban.trim() !== '' && !isValidIban(c.iban)
-  return `${msg(s.saved ? 'Gespeichert' : '')}
+  return `<p class="rz-muted" style="margin:0">Änderungen werden automatisch gespeichert.</p>
   <section class="rz-card bu-form">${eyebrow('Name und Anschrift')}<div class="bu-grid2">${field('co.name', 'Name', c.name, { ac: 'organization' })}${field('co.street', 'Straße und Nr.', c.street, { ac: 'street-address' })}${field('co.zip', 'PLZ', c.zip)}${field('co.city', 'Ort', c.city)}</div></section>
   <section class="rz-card bu-form">${eyebrow('Kontakt und Steuer')}<div class="bu-grid2">${field('co.email', 'E-Mail', c.email, { type: 'email' })}${field('co.phone', 'Telefon', c.phone, { type: 'tel' })}${field('co.taxNumber', 'Steuernummer oder USt-IdNr.', c.taxNumber, { wide: true })}</div></section>
   <section class="rz-card bu-form">${eyebrow('Bank')}<div class="bu-grid2">${field('co.iban', 'IBAN', formatIban(c.iban), { wide: true, ...(ibanBad ? { error: 'Die IBAN ist ungültig (Tippfehler?).' } : {}) })}${field('co.bic', 'BIC', c.bic)}${field('co.bank', 'Bank', c.bank)}${field('co.paymentDays', 'Zahlungsziel (Tage)', String(c.paymentDays), { mode: 'numeric' })}</div></section>
@@ -185,11 +185,11 @@ export function s17(s) {
 
 /**
  * 18 Sicherung.
- * @param {{ d: Data, now: string, message: string, error: string, backupBusy: boolean, restore: { name: string, counts: string } | null, persisted: boolean | null, installed: boolean }} s
+ * @param {{ lastBackup: string | null, snapshots: { id: string, at: string, reason: string }[], now: string, message: string, error: string, backupBusy: boolean, restore: { name: string, counts: string } | null, persisted: boolean | null, installed: boolean }} s
  */
 export function s18(s) {
-  const r = reminderState(s.d.lastBackup, s.now)
-  const days = s.d.lastBackup ? Math.round((Date.parse(s.now.slice(0, 10)) - Date.parse(s.d.lastBackup.slice(0, 10))) / 86_400_000) : null
+  const r = reminderState(s.lastBackup, s.now)
+  const days = s.lastBackup ? Math.round((Date.parse(s.now.slice(0, 10)) - Date.parse(s.lastBackup.slice(0, 10))) / 86_400_000) : null
   const txt = { ok: `Alles in Ordnung, zuletzt vor ${days} Tagen gesichert.`, due: `Sicherung fällig, zuletzt vor ${days} Tagen.`, overdue: days === null ? 'Noch nie gesichert.' : `Sicherung überfällig, zuletzt vor ${days} Tagen.` }[r]
   return `${msg(txt, r === 'ok' ? 'ok' : r === 'due' ? 'warn' : 'error')}${msg(s.message)}${msg(s.error, 'error')}
   <div class="bu-cols">
@@ -201,12 +201,13 @@ export function s18(s) {
     ${btn('restoreCheck', 'Prüfen', 'ghost')}
     ${s.restore ? `<div class="rz-msg rz-msg--ok" role="status">${icon('checkCircle', 20)}<span>${esc(s.restore.name)}: ${esc(s.restore.counts)}</span></div>${btn('restoreDo', 'Einspielen (ersetzt die jetzigen Daten)', 'danger')}` : ''}</section></div>
   <div class="bu-cols">
-  <section class="rz-card bu-form">${eyebrow('Zwischenstände')}<p class="rz-muted" style="margin:0">Entstehen automatisch vor Zahlung, Storno und Einspielen. Die letzten 5 bleiben.</p>
-    ${s.d.snapshots.length ? s.d.snapshots.map((x) => `<div class="bu-period"><span><b>${esc(x.reason)}</b><small class="rz-muted"> ${new Date(x.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</small></span>${btn('snapRestore', `${icon('rotate', 18)}Zurückholen`, 'ghost', `data-id="${x.id}"`)}</div>`).join('') : '<p class="rz-muted" style="margin:0">Noch keine.</p>'}</section>
+  <section class="rz-card bu-form">${eyebrow('Zwischenstände')}<p class="rz-muted" style="margin:0">Entstehen automatisch nach jeder Rechnung und vor Zahlung, Storno, Einspielen und Zurückholen. Gezeigt werden die letzten 8.</p>
+    ${s.snapshots.length ? s.snapshots.map((x) => `<div class="bu-period"><span><b>${esc(x.reason)}</b><small class="rz-muted"> ${new Date(x.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</small></span>${btn('snapRestore', `${icon('rotate', 18)}Zurückholen`, 'ghost', `data-id="${x.id}"`)}</div>`).join('') : '<p class="rz-muted" style="margin:0">Noch keine.</p>'}</section>
   <section class="rz-card bu-form">${eyebrow('Gerät')}
     <div class="bu-period"><span>Dauerhafter Speicher</span><b>${s.persisted === null ? 'unbekannt' : s.persisted ? '✓ ja' : '! nein'}</b></div>
     <div class="bu-period"><span>Als App installiert</span><b>${s.installed ? '✓ ja' : '! nein'}</b></div>
-    ${s.installed ? '' : '<p class="rz-muted" style="margin:0">Zum Home-Bildschirm hinzufügen, sonst löscht Safari die Daten nach 7 Tagen.</p>'}</section></div>`
+    ${s.installed ? '' : '<p class="rz-muted" style="margin:0">Zum Home-Bildschirm hinzufügen, sonst löscht Safari die Daten nach 7 Tagen.</p>'}
+    ${btn('resetDemo', 'Beispieldaten zurücksetzen', 'danger')}</section></div>`
 }
 
 /** Datenauszug für Kunden als Text. @param {Data} d @param {string} id */

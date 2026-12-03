@@ -1,54 +1,52 @@
 /**
- * Ablauflogik des Prototyps (DOM-frei): Positionen, Summen, Gruppierung,
- * Helferzeile, Rückgängig. Beträge in Cent, USt 19 % auf die Summe.
+ * Ablauflogik des Baustellen-Prototyps (DOM-frei) auf dem Datenmodell der
+ * laufenden App: Positionen, Summen, Tage, Helferzeile.
  */
+import { invoiceTotals } from '../../rechnung/js/calc.js'
+import { helperPosition, helperRate, positionFromEntry, serviceRange } from '../../rechnung/js/model.js'
+import { taxModeAt } from '../../rechnung/js/taxmode.js'
 
-export const VAT_RATE = 0.19
-export const HELPER_RATE_CENTS = 3500
+/** @typedef {import('../../rechnung/js/model.js').Position} Position */
+/** @typedef {import('../../rechnung/js/model.js').CatalogEntry} CatalogEntry */
+/** @typedef {import('../../rechnung/js/model.js').Company} Company */
+/** @typedef {import('../../rechnung/js/model.js').PositionKind} Kind */
+
 export const UNDO_MS = 8000
-
-/** @typedef {'arbeit'|'material'|'anfahrt'|'entsorgung'} Kind */
-/** @typedef {{ id: string, kind: Kind, text: string, qty: number, unit: string, unitCents: number, day: string, group: string }} Position */
-/** @typedef {{ id: string, kind: Kind, text: string, unit: string, cents: number }} CatalogEntry */
 
 /** @type {Record<Kind, { label: string, hint: string, ask: string }>} */
 export const KINDS = {
-  arbeit: { label: 'Arbeit', hint: 'Stunden', ask: 'Wie lange?' },
+  work: { label: 'Arbeit', hint: 'Stunden', ask: 'Wie lange?' },
   material: { label: 'Material', hint: 'Menge', ask: 'Wie viel?' },
-  anfahrt: { label: 'Anfahrt', hint: 'Fahrten', ask: 'Wie viele Fahrten?' },
-  entsorgung: { label: 'Entsorgung', hint: 'Menge', ask: 'Wie viel?' },
+  travel: { label: 'Anfahrt', hint: 'Fahrten', ask: 'Wie viele Fahrten?' },
+  disposal: { label: 'Entsorgung', hint: 'Menge', ask: 'Wie viel?' },
 }
 
-/** Arbeit und Anfahrt zählen als Arbeitskosten nach § 35a EStG. @param {Kind} k */
-export const isLabour = (k) => k === 'arbeit' || k === 'anfahrt'
-
-/** @param {Pick<Position, 'qty'|'unitCents'>} p */
-export const lineNet = (p) => Math.round(p.qty * p.unitCents)
-
-/** @param {Position[]} positions */
-export function totals(positions) {
-  const net = positions.reduce((s, p) => s + lineNet(p), 0)
-  const tax = Math.round(net * VAT_RATE)
-  const labourNet = positions.filter((p) => isLabour(p.kind)).reduce((s, p) => s + lineNet(p), 0)
-  return { net, tax, gross: net + tax, labour35a: labourNet + Math.round(labourNet * VAT_RATE) }
+/**
+ * Summen wie auf der Rechnung (Besteuerung nach letztem Leistungstag).
+ * @param {Company} company @param {readonly Position[]} positions @param {string} today
+ */
+export function totalsFor(company, positions, today) {
+  const mode = taxModeAt(company.taxPeriods, serviceRange(positions).to || today)
+  const t = invoiceTotals(positions, mode)
+  return { net: t.net, tax: t.vat, gross: t.gross, labour35a: t.labor.gross, mode }
 }
 
-/** Nach Tagen gruppiert, neuester Tag zuerst. @param {Position[]} positions */
+/** Nach Tagen gruppiert, neuester Tag zuerst. @param {readonly Position[]} positions */
 export function groupByDay(positions) {
   /** @type {Map<string, Position[]>} */
   const map = new Map()
-  for (const p of positions) map.set(p.day, [...(map.get(p.day) ?? []), p])
+  for (const p of positions) map.set(p.date, [...(map.get(p.date) ?? []), p])
   return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([day, items]) => ({ day, items }))
 }
+
+/** @param {Date} dt */
+export const isoDay = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
 
 /** ISO-Tag (JJJJ-MM-TT) lokal verschieben. @param {string} iso @param {number} days */
 export function shiftDay(iso, days) {
   const [y, m, d] = iso.split('-').map(Number)
-  const dt = new Date(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days)
-  return isoDay(dt)
+  return isoDay(new Date(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days))
 }
-/** @param {Date} dt */
-export const isoDay = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
 
 /** TT.MM. oder mit Jahr. @param {string} iso @param {boolean} [year] */
 export function fmtDay(iso, year = false) {
@@ -62,38 +60,23 @@ export function fmtLongDay(iso) {
   return `${WEEKDAYS[new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).getDay()]}, ${fmtDay(iso, true)}`
 }
 
-let seq = 0
-/** @param {string} prefix */
-export const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(seq++).toString(36)}`
-
-/**
- * Neue Position(en). Mit Helfern kommt eine eigene Zeile dazu, beide
- * teilen sich `group` – so nimmt Rückgängig beide zurück.
- * @param {{ entry: CatalogEntry, qty: number, day: string, helpers?: { count: number, hoursEach: number } }} a
- * @returns {Position[]}
- */
-export function buildPositions({ entry, qty, day, helpers }) {
-  const group = newId('g')
-  /** @type {Position[]} */
-  const out = [{ id: newId('p'), kind: entry.kind, text: entry.text, qty, unit: entry.unit, unitCents: entry.cents, day, group }]
-  if (helpers && entry.kind === 'arbeit' && helpers.count > 0) {
-    out.push({ id: newId('p'), kind: 'arbeit', text: `${entry.text} – Helfer, ${helpers.count} × ${fmtNum(helpers.hoursEach)}`, qty: helpers.count * helpers.hoursEach, unit: entry.unit, unitCents: HELPER_RATE_CENTS, day, group })
-  }
-  return out
-}
-
 /** @param {number} n */
 export const fmtNum = (n) => n.toLocaleString('de-DE', { maximumFractionDigits: 2 })
 
-/** Positionen ohne die Gruppe `group` (Rückgängig). @param {Position[]} positions @param {string} group */
-export const withoutGroup = (positions, group) => positions.filter((p) => p.group !== group)
+/**
+ * Neue Position(en). Mit Helfern kommt eine eigene Zeile dazu (`pairedWith`),
+ * die Preis und Steuer der Tätigkeit übernimmt.
+ * @param {{ entry: CatalogEntry, qty: number, day: string, company: Company, helpers?: { count: 1 | 2 | 3, hoursEach: number } | undefined }} a
+ * @returns {Position[]}
+ */
+export function buildPositions({ entry, qty, day, company, helpers }) {
+  const own = positionFromEntry(entry, qty, day)
+  if (helpers && entry.kind === 'work') return [own, helperPosition(own, helpers.count, helpers.hoursEach, helperRate(entry, company))]
+  return [own]
+}
 
-/** Was auf Prüfen noch fehlt. @param {{ name: string, street: string, zip: string, city: string }} c @param {Position[]} positions @returns {string[]} */
-export function missingForInvoice(c, positions) {
-  /** @type {string[]} */
-  const m = []
-  if (!c.name.trim()) m.push('Name')
-  if (!c.street.trim() || !c.zip.trim() || !c.city.trim()) m.push('Anschrift')
-  if (positions.length === 0) m.push('Positionen')
-  return m
+/** Menge-Zelle wie auf dem PDF: Helferzeilen „2 × 4 = 8 Std.“. @param {Position} p */
+export function quantityCell(p) {
+  if (p.helper) return `${p.helper.count} × ${fmtNum(p.helper.hoursEach)} = ${fmtNum(p.quantity)} Std.`
+  return `${fmtNum(p.quantity)} ${p.unit}`
 }

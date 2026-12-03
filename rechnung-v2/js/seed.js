@@ -1,10 +1,9 @@
 /**
- * Datenhaltung des Büro-Prototyps. Benutzt die Fachlogik der laufenden App
- * (`rechnung/js/`: Modell, Rechnen, Statistik, Datenschutz) unverändert – V2
- * ändert nur die Oberfläche. Die Demodaten liegen nur im Browser
- * (localStorage „rechnung-v2.buero“).
+ * Demodaten (Felix GmbH) im Datenmodell der laufenden App. Reine Funktion ohne
+ * Speicher; `seedChanges` macht daraus Schreibvorgänge für die Ablage.
+ * Rechnungen werden mit `issueInvoice` erstellt, wie in der App.
  */
-import { DEFAULT_COMPANY, buildCancellation, copyPositions, helperPosition, issueInvoice, newId, newOpenInvoice, positionFromEntry } from '../../rechnung/js/model.js'
+import { DEFAULT_COMPANY, buildCancellation, helperPosition, issueInvoice, newId, newOpenInvoice, positionFromEntry } from '../../rechnung/js/model.js'
 import { addDays, todayISO } from '../../rechnung/js/format.js'
 
 /** @typedef {import('../../rechnung/js/model.js').Company} Company */
@@ -12,30 +11,15 @@ import { addDays, todayISO } from '../../rechnung/js/format.js'
 /** @typedef {import('../../rechnung/js/model.js').CatalogEntry} CatalogEntry */
 /** @typedef {import('../../rechnung/js/model.js').Invoice} Invoice */
 /** @typedef {import('../../rechnung/js/model.js').Payment} Payment */
-/** @typedef {{ id: string, at: string, reason: string, data: string }} Snapshot */
-/**
- * @typedef {object} Data
- * @property {'hell'|'dunkel'} theme
- * @property {Company} company
- * @property {Customer[]} customers
- * @property {CatalogEntry[]} catalog
- * @property {Invoice[]} invoices
- * @property {Payment[]} payments
- * @property {string | null} lastBackup ISO-Zeitpunkt
- * @property {Snapshot[]} snapshots
- */
-
-const KEY = 'rechnung-v2.buero'
-export const SNAPSHOT_KEEP = 5
+/** @typedef {{ company: Company, customers: Customer[], catalog: CatalogEntry[], invoices: Invoice[], payments: Payment[] }} SeedData */
 
 /** @param {Partial<Customer> & { name: string }} c @returns {Customer} */
 function customer(c) {
   return { id: newId(), contact: '', street: '', zip: '', city: '', customerNumber: '', email: '', phone: '', kind: 'private', blocked: false, paymentDays: null, ...c }
 }
 
-/** @returns {Data} */
-export function seed() {
-  const today = todayISO()
+/** @param {string} [today] @returns {SeedData} */
+export function seedData(today = todayISO()) {
   const ago = (/** @type {number} */ n) => addDays(today, -n)
   /** @type {Company} */
   const company = { ...DEFAULT_COMPANY, name: 'Felix GmbH', street: 'Werkstattweg 5', zip: '53111', city: 'Bonn', email: 'info@felix-gmbh.example', phone: '0228 123456', taxNumber: '205/5742/1234',
@@ -74,8 +58,7 @@ export function seed() {
       const own = positionFromEntry(e, q, ago(d))
       return h ? [own, helperPosition(own, h[0], h[1], e.helperRateCents ?? company.helperRateCents)] : [own]
     })
-    const open = { ...newOpenInvoice(c.id), positions }
-    const inv = issueInvoice(open, { company, customer: c, invoices, issueDate: ago(issueAgo) })
+    const inv = issueInvoice({ ...newOpenInvoice(c.id), positions }, { company, customer: c, invoices, issueDate: ago(issueAgo) })
     invoices.push(inv)
     if (paidAgo !== null && inv.totals) payments.push({ id: newId(), invoiceId: inv.id, date: ago(paidAgo), cents: inv.totals.gross })
     return inv
@@ -90,43 +73,31 @@ export function seed() {
   add(k.neumann, [[rasen, 2, 9]], 8, null)
   invoices.push({ ...newOpenInvoice(k.yilmaz.id, 'Hecke Dezember'), positions: [positionFromEntry(hecke, 4, ago(1)), positionFromEntry(hecke, 3, ago(0))] })
   invoices.push({ ...newOpenInvoice(k.schulz.id), positions: [positionFromEntry(pflaster, 6, ago(2))] })
-  return { theme: 'hell', company, customers: Object.values(k), catalog, invoices, payments, lastBackup: new Date(Date.now() - 9 * 86_400_000).toISOString(), snapshots: [] }
-}
-
-/** @returns {Data} */
-export function load() {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const d = /** @type {Data} */ (JSON.parse(raw))
-      if (d && d.company && Array.isArray(d.invoices) && Array.isArray(d.customers)) return d
-    }
-  } catch { /* ohne Speicher weiter */ }
-  return seed()
-}
-
-/** @param {Data} d */
-export function save(d) {
-  try { localStorage.setItem(KEY, JSON.stringify(d)) } catch { /* ignorieren */ }
-}
-
-/** Nur die Fachdaten (ohne Zwischenstände, Thema). @param {Data} d */
-export function core(d) {
-  return { company: d.company, customers: d.customers, catalog: d.catalog, invoices: d.invoices, payments: d.payments }
+  return { company, customers: Object.values(k), catalog, invoices, payments }
 }
 
 /**
- * Zwischenstand vor einer Änderung (Zahlung, Storno, Einspielen …).
- * @param {Data} d @param {string} reason
+ * Schreibvorgänge für die Ablage. `pdfFor` liefert den Archiv-Datensatz zu
+ * einer erstellten Rechnung (siehe issue-v2.js).
+ * @param {SeedData} d @param {(invoice: Invoice, original?: Invoice) => Promise<import('../../rechnung/js/backup.js').PdfRecord>} pdfFor
+ * @param {string} deviceId
+ * @returns {Promise<import('../../rechnung/js/repo.js').Change[]>}
  */
-export function snapshot(d, reason) {
-  d.snapshots.unshift({ id: newId(), at: new Date().toISOString(), reason, data: JSON.stringify(core(d)) })
-  d.snapshots.length = Math.min(d.snapshots.length, SNAPSHOT_KEEP)
+export async function seedChanges(d, pdfFor, deviceId) {
+  /** @type {import('../../rechnung/js/repo.js').Change[]} */
+  const changes = [
+    { store: 'settings', op: 'put', record: { ...d.company, id: 'company' } },
+    { store: 'settings', op: 'put', record: { id: 'app', deviceId, askedTaxMode: true, lastBackupAt: new Date(Date.now() - 9 * 86_400_000).toISOString() } },
+    ...d.customers.map((c) => /** @type {const} */ ({ store: 'customers', op: 'put', record: c })),
+    ...d.catalog.map((c) => /** @type {const} */ ({ store: 'catalog', op: 'put', record: c })),
+    ...d.payments.map((p) => /** @type {const} */ ({ store: 'payments', op: 'put', record: p })),
+  ]
+  for (const inv of d.invoices) {
+    if (inv.status === 'issued') {
+      const original = inv.cancels ? d.invoices.find((o) => o.id === inv.cancels) : undefined
+      const pdf = await pdfFor(inv, original)
+      changes.push({ store: 'invoices', op: 'put', record: { ...inv, pdfId: pdf.id } }, { store: 'pdfs', op: 'put', record: pdf })
+    } else changes.push({ store: 'invoices', op: 'put', record: inv })
+  }
+  return changes
 }
-
-/** @param {Data} d @param {ReturnType<typeof core>} c */
-export function applyCore(d, c) {
-  d.company = c.company; d.customers = c.customers; d.catalog = c.catalog; d.invoices = c.invoices; d.payments = c.payments
-}
-
-export { copyPositions }

@@ -20,6 +20,33 @@ sonst veröffentlichen). Ansehen: `npm start`, dann
 | `fonts/` | Space Grotesk und Hanken Grotesk (OFL), WOFF2 inkl. latin-ext („ı“) |
 | `designsystem.html` | Showcase: Designsystem + Varianten 1a–1h, hell und dunkel |
 
+## Gemeinsamer Datenbestand
+
+Baustelle (`prototype.html`) und Büro (`buero.html`) arbeiten auf **derselben
+Ablage wie die laufende App** (`rechnung/js/repo.js`): atomare Schreibvorgänge,
+Änderungsprotokoll mit lückenlosem `seq`, **erstellte Rechnungen unveränderbar**
+(`ImmutableError`), Nummer nur einmal vergeben, PDF-Archiv mit SHA-256,
+Zwischenstände, verschlüsselte Sicherung. Sie liegt in einer **eigenen
+IndexedDB `rechnung-v2`** (ohne IndexedDB im Arbeitsspeicher); die echte
+Datenbank `rechnung` bleibt unberührt.
+
+- `js/db.js` öffnet Ablage und `createAppState`, füllt eine leere Ablage mit
+  den Demodaten (`js/seed.js`, Felix GmbH, über `issueInvoice` erzeugt, mit PDFs).
+  Beide Seiten melden Änderungen über BroadcastChannel und laden neu.
+- `js/issue-v2.js`: Rechnung erstellen und stornieren mit PDF im V2-Look,
+  danach Zwischenstand – wie `ui/issue.js` der App. „PDF“/„Teilen“ liefern
+  immer das **archivierte** Original.
+- Büro-Aktionen sind reine Funktionen, die `Change[]` liefern
+  (`js/buero-logic.js`); Baustelle rechnet mit `positionFromEntry`,
+  `helperPosition`, `invoiceTotals`, `validateIssue` der App (`js/flow.js`).
+- Nur der Bedienzustand (Schritt, Entwurf, Rückgängig) liegt in `localStorage`
+  `rechnung-v2.ui`, Hell/Dunkel in `rechnung-v2.theme`.
+- Einzige Änderung an der echten App: `openIndexedDbRepo` nimmt optional
+  `dbName` (Vorgabe unverändert), `CACHE` in `sw.js` auf v4.
+- „Beispieldaten zurücksetzen“: Stammdaten-Blatt (Baustelle) oder Büro → Sicherung.
+- Tests (`tests/buero-logic.test.mjs`) laufen auf der Ablage: Zahlung, Storno,
+  Unveränderbarkeit, Protokoll, Sicherung samt Prüfen/Einspielen, Zwischenstände.
+
 ## Prototyp 01–12 (gewählt: 1b, 1d, 1g)
 
 `prototype.html` ist die klickbare Baustellen-Strecke. Daten liegen nur im
@@ -42,8 +69,7 @@ her; Stammdaten → „Beispieldaten zurücksetzen“ setzt alles zurück.
 `buero.html` (Handy: Leiste unten und Reiter oben; ab 900 px: Seitenleiste).
 Benutzt die **Fachlogik der laufenden App unverändert** (`rechnung/js/`:
 `model`, `calc`, `stats`, `privacy`, `backup`, `crypto`, `format`) – V2 ersetzt
-nur die Oberfläche. Eigene Demodaten in `localStorage` `rechnung-v2.buero`
-(getrennt vom Baustellen-Prototyp).
+nur die Oberfläche. (jetzt gemeinsam mit der Baustelle, siehe oben).
 
 - 13 Rechnungen: Filter, Jahr, Status-Marken, PDF/Teilen, Zahlung erfassen und
   zurücknehmen, Stornieren (auch „und neu erstellen“) mit Rückfrage, offene
@@ -56,8 +82,7 @@ nur die Oberfläche. Eigene Demodaten in `localStorage` `rechnung-v2.buero`
 - 18 Sicherung: Erinnerung, echte Verschlüsselung (PBKDF2 + AES-GCM), Prüfen und
   Einspielen, Zwischenstände, Gerätestatus.
 - Logik in `js/buero-logic.js`, getestet.
-- Noch offen: Anbindung an die echte IndexedDB-Ablage, Baustellen-
-  und Büro-Prototyp teilen noch keinen Datenbestand.
+- Noch offen: Service Worker für V2, Zahlungen teilweise ändern, Kunden-Nummern.
 
 ## Rechnungs-PDF (A4)
 

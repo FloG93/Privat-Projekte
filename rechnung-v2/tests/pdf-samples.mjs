@@ -2,14 +2,14 @@
 import { buildPdfModel } from '../../rechnung/js/pdf-model.js'
 import { buildCancellation, issueInvoice, newOpenInvoice, positionFromEntry } from '../../rechnung/js/model.js'
 import { renderInvoicePdfV2 } from '../js/pdf-v2.js'
-import { seed } from '../js/buero-store.js'
+import { seedData } from '../js/seed.js'
 
 /**
  * @param {JsPdfConstructor} JsPdf @param {import('../../rechnung/js/pdf-fonts.js').PdfFonts} fonts
  * @returns {[string, JsPdfDoc][]}
  */
 export function buildSamples(JsPdf, fonts) {
-  const d = seed()
+  const d = seedData()
   const issued = d.invoices.filter((i) => i.status === 'issued' && i.cancels === null)
   const priv = issued.find((i) => i.customer?.kind === 'private' && i.positions.some((p) => p.helper))
   const firm = issued.find((i) => i.customer?.kind === 'business')
