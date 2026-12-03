@@ -655,3 +655,20 @@ input[aria-invalid='true'] {
   justify-content: center;
   gap: var(--s2);
 }
+
+/* Prüfen: „Vorschau“ direkt neben „Rechnung erstellen“, immer im Blick. */
+.b-foot-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s2);
+  align-items: stretch;
+}
+
+.b-foot-row .b-btn-preview {
+  min-height: calc(var(--tap) * 1.3);
+  padding: 0 var(--s4);
+}
+
+.b-foot-row .b-btn {
+  padding-inline: var(--s3);
+}

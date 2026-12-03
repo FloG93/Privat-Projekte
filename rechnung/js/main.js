@@ -218,7 +218,14 @@ async function start() {
     navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { scope: './' }).catch(() => {
       // Ohne Service Worker läuft die App trotzdem – nur nicht ohne Netz.
     })
-    navigator.serviceWorker.addEventListener('controllerchange', () => void updateOfflineStatus(pill))
+    // Lief schon ein Service Worker, ist ein Wechsel ein Update: Bescheid geben,
+    // statt dass man die App zweimal öffnen muss. Neu geladen wird nur auf Tipp,
+    // damit nichts Halbfertiges verloren geht.
+    const hadController = Boolean(navigator.serviceWorker.controller)
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      void updateOfflineStatus(pill)
+      if (hadController) toast('Neue Version der App ist da.', { label: 'Neu laden', run: () => location.reload() }, 60_000)
+    })
     void navigator.serviceWorker.ready.then(() => updateOfflineStatus(pill))
   }
   void updateOfflineStatus(pill)
@@ -237,6 +244,15 @@ async function start() {
   await render(app)
   if (!app.data.app?.askedTaxMode && app.data.company.taxPeriods.every((p) => p.mode === 'small')) askTaxMode(app)
 }
+
+// Fehler, die sonst still in der Konsole landen, sichtbar machen – man soll
+// merken, wenn ein Knopf nichts getan hat.
+window.addEventListener('unhandledrejection', (event) => {
+  const reason = event.reason
+  // Abgebrochenes Zeichnen der PDF-Vorschau (beim Schließen) ist gewollt.
+  if (reason instanceof Error && /Cancel|Abort|destroyed/i.test(`${reason.name} ${reason.message}`)) return
+  toast(`Das hat nicht geklappt: ${reason instanceof Error ? reason.message : String(reason)}`)
+})
 
 start().catch((error) => {
   addBanner(`Die App konnte nicht starten: ${error instanceof Error ? error.message : String(error)}`)

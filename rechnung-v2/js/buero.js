@@ -150,8 +150,7 @@ const actions = {
     const inv = d().invoices.find((i) => i.id === el.dataset['id'])
     if (!inv) { flash('', NO_PDF); return }
     try {
-      const { blob, name } = await archivedPdf(app, inv)
-      await openPdfPreview({ bytes: new Uint8Array(await blob.arrayBuffer()), fileName: name, title: `Rechnung ${inv.number ?? ''}`, actions: true })
+      await openPdfPreview({ bytes: async () => new Uint8Array(await (await archivedPdf(app, inv)).blob.arrayBuffer()), fileName: `Rechnung-${inv.number ?? 'entwurf'}.pdf`, title: `Rechnung ${inv.number ?? ''}`, actions: true })
     } catch (e) { flash('', e instanceof Error ? e.message : NO_PDF) }
   },
   async share(el) {

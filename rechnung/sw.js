@@ -7,7 +7,7 @@
 // Worker ein eigenes Präfix, beantwortet nur seine eigenen Dateien (SHELL) und
 // löscht beim Aktivieren nur eigene Altstände.
 const CACHE_PREFIX = 'pp-rechnung-';
-const CACHE = CACHE_PREFIX + 'v12';
+const CACHE = CACHE_PREFIX + 'v13';
 const ASSETS = [
   './',
   './index.html',
@@ -85,7 +85,11 @@ const SHELL = new Set(ASSETS.map((p) => new URL(p, self.location).pathname));
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    // „reload“ am Browser-Cache vorbei: sonst können kurz nach einer Veröffentlichung
+    // alte und neue Dateien gemischt im neuen Cache landen.
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((p) => new Request(p, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
 });
 

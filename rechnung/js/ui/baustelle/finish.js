@@ -99,6 +99,22 @@ export function renderReview(app, route) {
   const date = el('input', { type: 'date', value: todayISO() < range.to ? range.to : todayISO(), min: range.to, 'aria-label': 'Rechnungsdatum' })
   const busy = { on: false }
 
+  /** Erstellt die Rechnung; ein zweiter Tipp während des Erstellens wird ignoriert. @param {HTMLButtonElement} button */
+  const create = async (button) => {
+    if (busy.on) return
+    busy.on = true
+    button.disabled = true
+    button.textContent = 'Wird erstellt …'
+    try {
+      await issueAndArchive(app, id, date.value)
+      location.hash = hash(id, 'fertig')
+    } catch (error) {
+      busy.on = false
+      app.notify(`Nicht erstellt: ${error instanceof Error ? error.message : String(error)}`)
+      draw()
+    }
+  }
+
   const draw = () => {
     const ctx = { company: app.data.company, customer, invoices: app.data.invoices, issueDate: date.value }
     const errors = validateIssue(invoice, ctx)
@@ -124,6 +140,27 @@ export function renderReview(app, route) {
         el('span', { class: `b-dot${na ? ' na' : ok ? '' : ' warn'}` }, icon(na ? 'minus' : ok ? 'check' : 'warn', 16)),
         el('span', {}, el('span', { class: 'b-label' }, title), el('span', { class: 'b-val' }, text))),
     )
+    const createButton = el('button', {
+      class: 'b-btn primary huge',
+      type: 'button',
+      disabled: errors.length > 0,
+      onclick: () => create(createButton),
+    }, 'Rechnung erstellen')
+    const previewButton = el('button', {
+      class: 'b-btn b-btn-preview',
+      type: 'button',
+      disabled: errors.length > 0,
+      onclick: () => {
+        const preview = issueInvoice(invoice, ctx)
+        void openPdfPreview({
+          bytes: async () => (await buildPdfRecord(preview)).bytes,
+          fileName: pdfFileName(preview),
+          title: 'Vorschau',
+          hint: 'So sieht die Rechnung als PDF aus. Sie ist noch nicht erstellt.',
+          confirm: { label: 'Passt – Rechnung erstellen', run: () => create(createButton) },
+        })
+      },
+    }, el('span', { class: 'b-btn-icon' }, icon('eye', 22), 'Vorschau'))
     root.replaceChildren(...compact(
       bar(app, 'Rechnung prüfen', hash(id, 'abschluss')),
       el(
@@ -137,36 +174,7 @@ export function renderReview(app, route) {
       el('label', { class: 'field' }, el('span', { class: 'field-label' }, `Rechnungsdatum (frühestens ${formatDate(range.to)})`), date),
       errors.length > 0 ? el('div', { class: 'card error stack', role: 'alert' }, el('b', {}, 'Das fehlt noch:'), el('ul', {}, ...errors.map((e) => el('li', {}, e)))) : null,
       split ? el('button', { class: 'b-btn huge', type: 'button', onclick: () => splitAtCutoff(app, invoice) }, 'Aufteilen') : null,
-      el('button', {
-        class: 'b-btn',
-        type: 'button',
-        disabled: errors.length > 0,
-        onclick: async () => {
-          const preview = issueInvoice(invoice, ctx)
-          const record = await buildPdfRecord(preview)
-          await openPdfPreview({ bytes: record.bytes, fileName: pdfFileName(preview), title: 'Vorschau', hint: 'So sieht die Rechnung als PDF aus. Sie ist noch nicht erstellt.' })
-        },
-      }, el('span', { class: 'b-btn-icon' }, icon('eye', 22), 'Vorschau')),
-      el('div', { class: 'b-foot' }, el('button', {
-        class: 'b-btn primary huge',
-        type: 'button',
-        disabled: errors.length > 0,
-        onclick: async (/** @type {Event} */ event) => {
-          if (busy.on) return
-          busy.on = true
-          const button = /** @type {HTMLButtonElement} */ (event.currentTarget)
-          button.disabled = true
-          button.textContent = 'Wird erstellt …'
-          try {
-            await issueAndArchive(app, id, date.value)
-            location.hash = hash(id, 'fertig')
-          } catch (error) {
-            busy.on = false
-            app.notify(`Nicht erstellt: ${error instanceof Error ? error.message : String(error)}`)
-            draw()
-          }
-        },
-      }, 'Rechnung erstellen'),
+      el('div', { class: 'b-foot' }, el('div', { class: 'b-foot-row' }, previewButton, createButton),
       el('p', { class: 'b-note' }, icon('lock', 18), 'Danach nicht mehr änderbar, nur Storno.')),
     ))
   }
@@ -209,7 +217,7 @@ export async function renderDone(app, route) {
     el('p', { class: 'b-q' }, `Rechnung ${invoice.number} ist fertig.`),
     el('p', { class: 'muted' }, `${invoice.customer?.name ?? ''} · ${formatMoney(invoice.totals?.gross ?? 0)}`),
     pdf ? shareButton : el('p', { class: 'card error' }, 'Das PDF fehlt im Archiv.'),
-    pdf ? el('button', { class: 'b-btn', type: 'button', onclick: () => openPdfPreview({ bytes: base64ToBytes(pdf.data), fileName: pdfFileName(invoice), title: `Rechnung ${invoice.number}`, actions: true }) }, el('span', { class: 'b-btn-icon' }, icon('eye', 22), 'Vorschau')) : null,
+    pdf ? el('button', { class: 'b-btn', type: 'button', onclick: () => void openPdfPreview({ bytes: base64ToBytes(pdf.data), fileName: pdfFileName(invoice), title: `Rechnung ${invoice.number}`, actions: true }) }, el('span', { class: 'b-btn-icon' }, icon('eye', 22), 'Vorschau')) : null,
     reminder === 'ok' ? null : backupCard,
     linkButton(START, 'Zur Startseite'),
   )

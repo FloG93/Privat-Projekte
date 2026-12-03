@@ -170,7 +170,7 @@ export function renderOfficeInvoices(app) {
         el('span', { class: `status ${status.cls}` }, status.label),
         el('div', { class: 'invoice-actions' },
           ...compact(
-            el('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await pdfRecord(); if (r) await openPdfPreview({ bytes: base64ToBytes(r.data), fileName: pdfFileName(i), title: `Rechnung ${i.number ?? ''}`, actions: true }) } }, 'Vorschau'),
+            el('button', { class: 'btn small', type: 'button', onclick: () => void openPdfPreview({ bytes: async () => { const r = await pdfRecord(); if (!r) throw new Error('Das PDF fehlt im Archiv.'); return base64ToBytes(r.data) }, fileName: pdfFileName(i), title: `Rechnung ${i.number ?? ''}`, actions: true }) }, 'Vorschau'),
             el('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await pdfRecord(); if (r) await shareFile(pdfBlob(r), pdfFileName(i)) } }, 'Teilen'),
             state === 'issued' || state === 'overdue' ? el('button', { class: 'btn small', type: 'button', onclick: () => paymentForm(app, i, slot) }, 'Zahlung erfassen') : null,
             state === 'paid' ? el('button', { class: 'btn small', type: 'button', onclick: () => app.save(app.data.payments.filter((p) => p.invoiceId === i.id).map((p) => ({ store: 'payments', op: 'delete', id: p.id }))) }, 'Zahlung zurücknehmen') : null,
