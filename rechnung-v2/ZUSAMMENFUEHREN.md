@@ -52,8 +52,8 @@ Test-Job `rechnung-v2` in `tests.yml`, Abschnitt in `CLAUDE.md`.
   App und Schriften laufen **offline**.
 - **Update vom alten Stand** (`main` mit Cache v3 → neue Dateien): Cache v3 wird
   durch v11 ersetzt, vorhandene Daten bleiben sichtbar, kein Fehler.
-- `rechnung-v2/` wird **nicht** veröffentlicht (keine `index.html`), und `rechnung/`
-  importiert nichts daraus.
+- `rechnung-v2/` wird als Vorschau veröffentlicht (`index.html` mit Übersicht, eigene
+  Testdaten in IndexedDB `rechnung-v2`); `rechnung/` importiert nichts daraus.
 
 ## Bekannte Grenzen (bewusst offen)
 
