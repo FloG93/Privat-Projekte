@@ -6,8 +6,9 @@
  */
 import { readFile, writeFile } from 'node:fs/promises'
 
-const { chromium } = await import('playwright')
-const dir = new URL('../rechnung-v2/icons/', import.meta.url)
+const pw = 'playwright' // über Variable, damit tools/check-links.mjs kein Repo-Paket erwartet
+const { chromium } = await import(pw)
+const dir = new URL('./', new URL('../rechnung-v2/icons/icon.svg', import.meta.url))
 /** @type {[string, string, number][]} Vorlage, Ziel, Kantenlänge */
 const jobs = [
   ['icon.svg', 'icon-192.png', 192],

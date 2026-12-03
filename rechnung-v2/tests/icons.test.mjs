@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { describe, it } from 'node:test'
 
-const root = new URL('../', import.meta.url)
-const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', root), 'utf8'))
+const manifestUrl = new URL('../manifest.webmanifest', import.meta.url)
+const root = new URL('./', manifestUrl)
+const manifest = JSON.parse(await readFile(manifestUrl, 'utf8'))
 
 /** Breite und Höhe aus dem PNG-Kopf. @param {Uint8Array} b */
 const pngSize = (b) => {
