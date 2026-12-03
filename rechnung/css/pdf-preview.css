@@ -1,0 +1,159 @@
+/* ---------------------------------------------------------------------------
+ * PDF-Vorschau (js/ui/pdf-preview.js): Vollbild wie eine Druckansicht.
+ * Das Blatt bleibt immer weiß wie das Papier, auch im dunklen Modus.
+ * ------------------------------------------------------------------------- */
+
+body.pv-open {
+  overflow: hidden;
+}
+
+.pv {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.pv-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: calc(var(--s2) + env(safe-area-inset-top)) var(--s3) var(--s2);
+  background: var(--surface);
+  border-bottom: var(--bw) solid var(--line);
+  flex-wrap: wrap;
+}
+
+.pv-close,
+.pv-icon,
+.pv-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--tile);
+  color: var(--text);
+  font: 600 var(--fs-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+.pv-icon {
+  min-width: 44px;
+  padding: 0;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.pv-icon[disabled] {
+  opacity: 0.4;
+}
+
+.pv-text.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.pv-title {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 7rem;
+  font-size: var(--fs-sm);
+}
+
+.pv-count {
+  color: var(--text-3);
+}
+
+.pv-tools {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+.pv-hint {
+  margin: 0;
+  padding: var(--s2) var(--s4);
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.pv-body {
+  outline: none;
+  flex: 1;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: var(--s4);
+  padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bg) 70%, #808080);
+}
+
+.pv-pages {
+  --pv-zoom: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  width: calc(100% * var(--pv-zoom));
+  max-width: calc(900px * var(--pv-zoom));
+  margin: 0 auto;
+}
+
+.pv-page {
+  width: 100%;
+  background: #fff;
+  box-shadow: 0 2px 14px rgb(0 0 0 / 0.3);
+}
+
+.pv-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media print {
+  body.pv-open > :not(.pv) {
+    display: none !important;
+  }
+
+  .pv,
+  .pv-body {
+    position: static;
+    display: block;
+    overflow: visible;
+    padding: 0;
+    background: #fff;
+  }
+
+  .pv-bar,
+  .pv-hint {
+    display: none;
+  }
+
+  .pv-pages {
+    display: block;
+    width: auto;
+    max-width: none;
+  }
+
+  .pv-page {
+    width: 210mm;
+    height: 297mm;
+    box-shadow: none;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  @page {
+    size: A4;
+    margin: 0;
+  }
+}

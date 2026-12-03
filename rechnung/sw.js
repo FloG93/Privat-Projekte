@@ -7,7 +7,7 @@
 // Worker ein eigenes Präfix, beantwortet nur seine eigenen Dateien (SHELL) und
 // löscht beim Aktivieren nur eigene Altstände.
 const CACHE_PREFIX = 'pp-rechnung-';
-const CACHE = CACHE_PREFIX + 'v11';
+const CACHE = CACHE_PREFIX + 'v12';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './css/app.css',
   './css/baustelle.css',
   './css/fonts.css',
+  './css/pdf-preview.css',
   './css/tokens.css',
   './css/v2.css',
   './icons/apple-touch-icon.png',
@@ -49,6 +50,7 @@ const ASSETS = [
   './js/ui/import-legacy.js',
   './js/ui/install-hint.js',
   './js/ui/issue.js',
+  './js/ui/pdf-preview.js',
   './js/ui/router.js',
   './js/ui/share.js',
   './js/ui/views.js',
@@ -59,6 +61,8 @@ const ASSETS = [
   './vendor/fonts/space-grotesk-latin-ext-wght-normal.woff2',
   './vendor/fonts/space-grotesk-latin-wght-normal.woff2',
   './vendor/jspdf/jspdf.umd.min.js',
+  './vendor/pdfjs/pdf.min.mjs',
+  './vendor/pdfjs/pdf.worker.min.mjs',
   './js/ui/baustelle/common.js',
   './js/ui/baustelle/finish.js',
   './js/ui/baustelle/invoice.js',

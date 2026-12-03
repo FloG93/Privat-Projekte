@@ -13,7 +13,9 @@ import { compact, el } from '../dom.js'
 import { icon } from '../icons.js'
 import { buildPdfRecord, issueAndArchive } from '../issue.js'
 import { routeHash } from '../router.js'
-import { openPdf, pdfBlob, pdfFileName, shareFile } from '../share.js'
+import { openPdfPreview } from '../pdf-preview.js'
+import { pdfBlob, pdfFileName, shareFile } from '../share.js'
+import { base64ToBytes } from '../../crypto.js'
 import { bar, modeFor } from './common.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
@@ -141,9 +143,10 @@ export function renderReview(app, route) {
         disabled: errors.length > 0,
         onclick: async () => {
           const preview = issueInvoice(invoice, ctx)
-          openPdf(pdfBlob(await buildPdfRecord(preview)))
+          const record = await buildPdfRecord(preview)
+          await openPdfPreview({ bytes: record.bytes, fileName: pdfFileName(preview), title: 'Vorschau', hint: 'So sieht die Rechnung als PDF aus. Sie ist noch nicht erstellt.' })
         },
-      }, 'Vorschau ansehen'),
+      }, el('span', { class: 'b-btn-icon' }, icon('eye', 22), 'Vorschau')),
       el('div', { class: 'b-foot' }, el('button', {
         class: 'b-btn primary huge',
         type: 'button',
@@ -206,6 +209,7 @@ export async function renderDone(app, route) {
     el('p', { class: 'b-q' }, `Rechnung ${invoice.number} ist fertig.`),
     el('p', { class: 'muted' }, `${invoice.customer?.name ?? ''} · ${formatMoney(invoice.totals?.gross ?? 0)}`),
     pdf ? shareButton : el('p', { class: 'card error' }, 'Das PDF fehlt im Archiv.'),
+    pdf ? el('button', { class: 'b-btn', type: 'button', onclick: () => openPdfPreview({ bytes: base64ToBytes(pdf.data), fileName: pdfFileName(invoice), title: `Rechnung ${invoice.number}`, actions: true }) }, el('span', { class: 'b-btn-icon' }, icon('eye', 22), 'Vorschau')) : null,
     reminder === 'ok' ? null : backupCard,
     linkButton(START, 'Zur Startseite'),
   )
