@@ -49,8 +49,8 @@ Datenbank `rechnung` bleibt unberührt.
 
 ## Prototyp 01–12 (gewählt: 1b, 1d, 1g)
 
-`prototype.html` ist die klickbare Baustellen-Strecke. Daten liegen nur im
-Browser (`localStorage` `rechnung-v2.proto`), Neuladen stellt den Schritt wieder
+`prototype.html` ist die klickbare Baustellen-Strecke. Daten liegen in der
+gemeinsamen Ablage (`rechnung-v2`); Neuladen stellt den Schritt wieder
 her; Stammdaten → „Beispieldaten zurücksetzen“ setzt alles zurück.
 
 - 01 Start (1b, leer = 1c, Suche ab 8 Kunden) · 02 Neuer Kunde · 03 Rechnung
