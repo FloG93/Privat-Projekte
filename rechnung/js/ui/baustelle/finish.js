@@ -9,12 +9,13 @@ import { invoiceTotals } from '../../calc.js'
 import { addDays, formatDate, formatMoney, todayISO } from '../../format.js'
 import { issueInvoice, newOpenInvoice, nextInvoiceNumber, serviceRange, validateIssue } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
-import { compact, el } from '../dom.js'
+import { compact, el, haptic } from '../dom.js'
 import { icon } from '../icons.js'
 import { buildPdfRecord, issueAndArchive } from '../issue.js'
 import { routeHash } from '../router.js'
 import { openPdfPreview } from '../pdf-preview.js'
 import { pdfBlob, pdfFileName, shareFile } from '../share.js'
+import { fillTemplate, textValues } from '../../share-text.js'
 import { base64ToBytes } from '../../crypto.js'
 import { bar, modeFor } from './common.js'
 
@@ -107,6 +108,7 @@ export function renderReview(app, route) {
     button.textContent = 'Wird erstellt …'
     try {
       await issueAndArchive(app, id, date.value)
+      haptic(app)
       location.hash = hash(id, 'fertig')
     } catch (error) {
       busy.on = false
@@ -189,6 +191,7 @@ export async function renderDone(app, route) {
   const invoice = app.data.invoices.find((i) => i.id === id && i.status === 'issued')
   if (!invoice) return el('section', { class: 'view' }, bar(app, 'Fertig', START), el('p', {}, 'Diese Rechnung gibt es nicht.'))
   const pdf = invoice.pdfId ? await app.repo.get('pdfs', invoice.pdfId) : null
+  const shareText = fillTemplate(app.data.company.shareText, textValues(invoice, app.data.payments, todayISO()))
   const reminder = reminderState(app.data.app?.lastBackupAt ?? null, todayISO())
   const days = app.data.app?.lastBackupAt ? Math.round((Date.parse(todayISO()) - Date.parse(app.data.app.lastBackupAt.slice(0, 10))) / 86_400_000) : null
   const backupCard = el(
@@ -206,8 +209,10 @@ export async function renderDone(app, route) {
     type: 'button',
     onclick: async () => {
       if (!pdf) return
-      const result = await shareFile(pdfBlob(pdf), pdfFileName(invoice))
-      if (result !== 'cancelled') shareButton.textContent = result === 'shared' ? '✓ Geteilt' : '✓ Heruntergeladen'
+      const result = await shareFile(pdfBlob(pdf), pdfFileName(invoice), shareText)
+      if (result === 'cancelled') return
+      shareButton.textContent = result === 'shared' ? '✓ Geteilt' : '✓ Heruntergeladen'
+      app.notify('Der Begleittext liegt auch in der Zwischenablage – falls er fehlt, einfach einfügen.')
     },
   }, 'PDF teilen (Mail, WhatsApp …)')
   return el(
@@ -217,7 +222,7 @@ export async function renderDone(app, route) {
     el('p', { class: 'b-q' }, `Rechnung ${invoice.number} ist fertig.`),
     el('p', { class: 'muted' }, `${invoice.customer?.name ?? ''} · ${formatMoney(invoice.totals?.gross ?? 0)}`),
     pdf ? shareButton : el('p', { class: 'card error' }, 'Das PDF fehlt im Archiv.'),
-    pdf ? el('button', { class: 'b-btn', type: 'button', onclick: () => void openPdfPreview({ bytes: base64ToBytes(pdf.data), fileName: pdfFileName(invoice), title: `Rechnung ${invoice.number}`, actions: true }) }, el('span', { class: 'b-btn-icon' }, icon('eye', 22), 'Vorschau')) : null,
+    pdf ? el('button', { class: 'b-btn', type: 'button', onclick: () => void openPdfPreview({ bytes: base64ToBytes(pdf.data), fileName: pdfFileName(invoice), title: `Rechnung ${invoice.number}`, actions: true, shareText }) }, el('span', { class: 'b-btn-icon' }, icon('eye', 22), 'Vorschau')) : null,
     reminder === 'ok' ? null : backupCard,
     linkButton(START, 'Zur Startseite'),
   )

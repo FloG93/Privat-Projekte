@@ -77,6 +77,10 @@ Test-Job `rechnung-v2` in `tests.yml`, Abschnitt in `CLAUDE.md`.
    (Umlaute, „ı“, €, § 35a-Kasten). Büro → Rechnungen → „Vorschau“ → Drucken.
    GiroCode auf einer neuen Rechnung mit der eigenen Banking-App scannen:
    Empfänger, IBAN, Betrag und Verwendungszweck richtig? (Nicht überweisen.)
+   Teilen per WhatsApp und per Mail: kommt der Begleittext mit? Sonst aus der
+   Zwischenablage einfügen. Büro → überfällige Rechnung → „Erinnerung schicken“
+   → Vermerk „Erinnert am …“, Rückgängig. Android: Vibrieren beim Speichern
+   (Stammdaten-Blatt → Vibrieren an/aus).
 3. Mit Handschuh: Knöpfe und Kacheln treffsicher? Lesbar in der Sonne (hell) und
    mit schwarzem Grund (dunkel)?
 4. Büro: Zahlung erfassen und zurücknehmen, Storno einer Testrechnung, Statistik,

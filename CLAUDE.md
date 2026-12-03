@@ -104,8 +104,8 @@ Umsetzungsplan daneben unter `plans/`. Fachlogik (`js/calc.js`, `grid.js`,
 
 ## Rechnung V2 (`rechnung-v2/`)
 
-Entwurf und Prototypen des neuen Designs (Baustelle/Büro, hell/dunkel); **keine
-`index.html`**, also nicht veröffentlicht. `tokens/tokens.json` ist die **Quelle
+Entwurf und Prototypen des neuen Designs (Baustelle/Büro, hell/dunkel); die
+`index.html` ist nur eine Übersicht, veröffentlicht unter `/rechnung-v2/`. `tokens/tokens.json` ist die **Quelle
 aller Design-Werte** (`npm run tokens` erzeugt `tokens.css`, `android/tokens.xml`
 und `rechnung/css/tokens.css`). Die Prototypen (`prototype.html`, `buero.html`)
 laufen auf der Ablage der App, aber in der eigenen IndexedDB `rechnung-v2`
@@ -113,6 +113,10 @@ laufen auf der Ablage der App, aber in der eigenen IndexedDB `rechnung-v2`
 importieren. Übernahme und Prüfliste: `rechnung-v2/ZUSAMMENFUEHREN.md`.
 
 ## Rechnung (`rechnung/`)
+
+E-Rechnung (XRechnung/ZUGFeRD) ist **nicht** eingebaut; Vorbereitung und
+Datenlücken: `rechnung/E-RECHNUNG.md`. Neue Speicher in `repo.js` → `DB_VERSION`
+hochzählen und in `backup.js` (Export, Zwischenstand, Einspielen) aufnehmen.
 
 Entwurf: `docs/superpowers/specs/2026-11-29-rechnung-fuehrungsmodus-design.md`,
 Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,

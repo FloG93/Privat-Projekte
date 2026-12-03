@@ -26,7 +26,7 @@ describe('Export und Prüfung', () => {
     await takeSnapshot(repo, 'test')
     const payload = await exportAll(repo)
     assert.deepEqual([payload.format, payload.version], ['rechnung-daten', 1])
-    assert.deepEqual(Object.keys(payload.stores).sort(), ['catalog', 'customers', 'invoices', 'log', 'payments', 'pdfs', 'settings'])
+    assert.deepEqual(Object.keys(payload.stores).sort(), ['catalog', 'customers', 'invoices', 'log', 'payments', 'pdfs', 'reminders', 'settings'])
     assert.equal(payload.stores.invoices?.length, 2)
   })
   it('eine vollständige Sicherung ist in Ordnung', async () => {
@@ -79,6 +79,25 @@ describe('Einspielen', () => {
     assert.deepEqual((await device.all('invoices')).map((i) => i.id).sort(), ['o1', 'r1', 'r2'])
     assert.deepEqual((await device.all('pdfs')).map((p) => p.id).sort(), ['p1', 'p2'])
     assert.deepEqual((await device.all('payments')).map((p) => p.id), ['z2'])
+  })
+  it('Erinnerungen: kommen mit der Sicherung zurück, die zu behaltenen Rechnungen bleiben', async () => {
+    const device = await filledRepo()
+    await device.apply([{ store: 'reminders', op: 'put', record: { id: 'e1', invoiceId: 'r1', date: '2026-12-01' } }])
+    const older = await exportAll(device)
+    await device.apply([
+      { store: 'invoices', op: 'put', record: { id: 'r2', status: 'issued', number: '2026-002' } },
+      { store: 'reminders', op: 'put', record: { id: 'e2', invoiceId: 'r2', date: '2026-12-05' } },
+    ])
+    await restoreAll(device, older)
+    assert.deepEqual((await device.all('reminders')).map((r) => r.id).sort(), ['e1', 'e2'])
+  })
+  it('eine Sicherung aus der Zeit vor den Erinnerungen löscht keine Erinnerungen', async () => {
+    const device = await filledRepo()
+    const old = await exportAll(device)
+    delete old.stores.reminders
+    await device.apply([{ store: 'reminders', op: 'put', record: { id: 'e1', invoiceId: 'r1', date: '2026-12-01' } }])
+    await restoreAll(device, old)
+    assert.deepEqual((await device.all('reminders')).map((r) => r.id), ['e1'])
   })
   it('eine fremde Sicherung mit denselben Nummern wird nicht eingespielt', async () => {
     // Beides sind verschickte Rechnungen: weder löschen noch doppelte Nummern.
@@ -144,6 +163,16 @@ describe('Zwischenstände', () => {
     assert.deepEqual((await repo.all('customers')).map((c) => c.name), ['Familie Berger'])
     assert.ok(await repo.get('invoices', 'r2'), 'erstellte Rechnung darf nicht verschwinden')
     assert.deepEqual(result.keptIssued, ['2026-002'])
+  })
+  it('ein Zwischenstand von vor den Erinnerungen lässt die Erinnerungen in Ruhe', async () => {
+    const repo = await filledRepo()
+    await takeSnapshot(repo, 'vorher')
+    const [snapshot] = await repo.all('snapshots')
+    delete snapshot.stores.reminders
+    await repo.apply([{ store: 'snapshots', op: 'put', record: snapshot }], { log: false })
+    await repo.apply([{ store: 'reminders', op: 'put', record: { id: 'e1', invoiceId: 'r1', date: '2026-12-01' } }])
+    await restoreSnapshot(repo, snapshot.id)
+    assert.deepEqual((await repo.all('reminders')).map((r) => r.id), ['e1'])
   })
   it('shouldSnapshot: nur bei Änderung, höchstens stündlich', () => {
     const now = new Date('2026-12-01T10:00:00Z')

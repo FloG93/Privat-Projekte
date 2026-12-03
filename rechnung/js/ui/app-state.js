@@ -17,6 +17,7 @@ import { DEFAULT_COMPANY } from '../model.js'
 /** @typedef {import('../model.js').CatalogEntry} CatalogEntry */
 /** @typedef {import('../model.js').Invoice} Invoice */
 /** @typedef {import('../model.js').Payment} Payment */
+/** @typedef {import('../model.js').Reminder} Reminder */
 /**
  * @typedef {object} AppSettings
  * @property {'app'} id
@@ -28,6 +29,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {string} [lastBackupAt]
  * @property {string} [lastSnapshotAt]
  * @property {string} [installHintDismissedAt]
+ * @property {boolean} [haptics] kurz vibrieren beim Speichern (Android), Vorgabe an
  */
 /**
  * @typedef {object} Data
@@ -37,6 +39,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {CatalogEntry[]} catalog
  * @property {Invoice[]} invoices
  * @property {Payment[]} payments
+ * @property {Reminder[]} reminders Zahlungserinnerungen
  */
 /**
  * @typedef {object} AppState
@@ -63,6 +66,7 @@ export async function loadData(repo) {
     catalog: await repo.all('catalog'),
     invoices: await repo.all('invoices'),
     payments: await repo.all('payments'),
+    reminders: await repo.all('reminders'),
   }
 }
 
@@ -104,7 +108,13 @@ export async function createAppState({ repo, persistent, redraw, notify, afterSa
   }
   if (channel) {
     channel.onmessage = async () => {
-      await app.reload()
+      try {
+        await app.reload()
+      } catch {
+        // Datenbank schon freigegeben (anderer Tab hat aktualisiert) – der
+        // Hinweis zum Neuladen steht bereits da.
+        return
+      }
       redraw()
     }
   }
