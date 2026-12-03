@@ -14,6 +14,7 @@ import { createAppState } from './ui/app-state.js'
 import { el, openSheet, toast } from './ui/dom.js'
 import { importLegacy } from './ui/import-legacy.js'
 import { showInstallHint, updateOfflineStatus } from './ui/install-hint.js'
+import { bottomNav } from './ui/bottom-nav.js'
 import { parseRoute, routeHash } from './ui/router.js'
 import { viewFor } from './ui/views.js'
 
@@ -22,6 +23,7 @@ import { viewFor } from './ui/views.js'
 const main = /** @type {HTMLElement} */ (document.querySelector('#app'))
 const nav = /** @type {HTMLElement} */ (document.querySelector('#nav'))
 const bannerBox = /** @type {HTMLElement} */ (document.querySelector('#banner'))
+const bottom = /** @type {HTMLElement} */ (document.querySelector('#bottomnav'))
 
 /**
  * Hinweisband oben: Fehler bleiben stehen, Hinweise lassen sich wegklicken.
@@ -99,6 +101,7 @@ async function render(app) {
     el('a', { href: '#/baustelle', ...(route.area === 'baustelle' ? { 'aria-current': 'page' } : {}) }, 'Baustelle'),
     el('a', { href: '#/buero', ...(route.area === 'buero' ? { 'aria-current': 'page' } : {}) }, 'Büro'),
   )
+  bottom.replaceChildren(bottomNav(app, route))
   try {
     const node = await viewFor(route)(app, route)
     if (token === renderToken) main.replaceChildren(node)

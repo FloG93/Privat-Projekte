@@ -7,7 +7,7 @@
 // Worker ein eigenes Präfix, beantwortet nur seine eigenen Dateien (SHELL) und
 // löscht beim Aktivieren nur eigene Altstände.
 const CACHE_PREFIX = 'pp-rechnung-';
-const CACHE = CACHE_PREFIX + 'v5';
+const CACHE = CACHE_PREFIX + 'v6';
 const ASSETS = [
   './',
   './index.html',
@@ -43,6 +43,8 @@ const ASSETS = [
   './js/stats.js',
   './js/taxmode.js',
   './js/ui/app-state.js',
+  './js/ui/bottom-nav.js',
+  './js/ui/icons.js',
   './js/ui/dom.js',
   './js/ui/import-legacy.js',
   './js/ui/install-hint.js',

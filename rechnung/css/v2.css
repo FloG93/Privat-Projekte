@@ -30,3 +30,98 @@ body[data-rt] select,
 body[data-rt] textarea {
   font-family: inherit;
 }
+
+/* ---------------------------------------------------------------------------
+ * App-Schale: schmal = Leiste unten, oben nur Titelzeile; breit = Leiste oben.
+ * ------------------------------------------------------------------------- */
+
+#bottomnav {
+  display: none;
+}
+@media (max-width: 899px) {
+  #bottomnav {
+    display: block;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 6;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: var(--bw) solid var(--line);
+  }
+  #nav,
+  #nav.areas {
+    display: none;
+  }
+  .appbar-inner {
+    flex-wrap: nowrap;
+  }
+  .appbar {
+    position: static;
+  }
+  main {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+.rz-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 12px 6px;
+}
+.rz-nav a,
+.rz-nav button {
+  position: relative;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: none;
+  border-radius: var(--r-tile);
+  background: transparent;
+  color: var(--text-2);
+  font: 600 15px var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+}
+.rz-nav [aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+  font-weight: 700;
+}
+.rz-nav .dot {
+  position: absolute;
+  top: 8px;
+  right: 24%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+/* Kopfzeile eines Schritts: Zurück als Pille mit Wort. */
+.b-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 0 18px 0 10px;
+  border-radius: var(--r-pill);
+  border: var(--bw) solid var(--line);
+  background: var(--tile);
+  font: 600 18px var(--font-ui);
+  text-decoration: none;
+}
+.b-bar h1 {
+  font-family: var(--font-num);
+  font-size: 1rem;
+  text-align: right;
+  color: var(--text-2);
+}
+.b-q {
+  font-family: var(--font-num);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}

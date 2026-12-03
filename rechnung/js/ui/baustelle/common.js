@@ -8,26 +8,26 @@ import { addDays, formatDate, formatMoney, todayISO } from '../../format.js'
 import { serviceRange } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
 import { el } from '../dom.js'
-import { openMasterSheet } from './master-sheet.js'
+import { icon } from '../icons.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
 /** @typedef {import('../../model.js').Invoice} Invoice */
 
 /**
- * Kopfzeile: Zurück (optional), Titel, Stammdaten.
- * @param {AppState} app
+ * Kopfzeile: Zurück (optional, mit Wort) und Titel. Stammdaten stehen in der
+ * Leiste unten.
+ * @param {AppState} _app unbenutzt, bleibt für die Aufrufer
  * @param {string} title
  * @param {string | null} backHash
  * @param {(() => void) | null} [onTitle] Titel antippbar (z. B. umbenennen)
  * @returns {HTMLElement}
  */
-export function bar(app, title, backHash, onTitle = null) {
+export function bar(_app, title, backHash, onTitle = null) {
   return el(
     'div',
     { class: 'b-bar' },
-    backHash ? el('a', { class: 'b-back', href: backHash, 'aria-label': 'Zurück', style: 'display:grid;place-items:center;text-decoration:none' }, '‹') : null,
+    backHash ? el('a', { class: 'b-back', href: backHash }, icon('back', 22), 'Zurück') : null,
     onTitle ? el('h1', {}, el('button', { type: 'button', class: 'b-title-btn', onclick: onTitle }, title)) : el('h1', {}, title),
-    el('button', { class: 'b-master', type: 'button', onclick: () => openMasterSheet(app, 'kunden') }, 'Stammdaten'),
   )
 }
 
