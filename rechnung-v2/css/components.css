@@ -5,7 +5,7 @@
   font-family: var(--font-ui); font-size: var(--fs); line-height: 1.3; min-height: 0; }
 .rz-screen *, .rz-screen *::before, .rz-screen *::after { box-sizing: border-box; }
 .rz-screen h1, .rz-screen h2 { margin: 0; }
-.rz-screen button { font-family: inherit; cursor: pointer; color: inherit; }
+:where(.rz-screen) button { font-family: inherit; cursor: pointer; color: inherit; }
 
 /* Kopf / Körper / Fuß */
 .rz-head { flex: none; padding: 6px var(--pad) 14px; display: flex; flex-direction: column; gap: 12px; }
@@ -119,3 +119,8 @@
 /* Leerer Zustand */
 .rz-empty { display: flex; flex-direction: column; gap: 10px; padding: 24px 20px; border-radius: var(--r-card); border: var(--bw) dashed var(--line-strong); }
 .rz-empty strong { font: 600 24px/1.15 var(--font-num); }
+
+/* schmale Handys (320 px): Betrag darf nicht überlaufen */
+.rz-amount > span { min-width: 0; overflow-wrap: anywhere; }
+.rz-amount > b { flex: none; }
+.rz-amount b.rz-num { font-size: min(28px, 7.5vw); }

@@ -20,6 +20,23 @@ sonst veröffentlichen). Ansehen: `npm start`, dann
 | `fonts/` | Space Grotesk und Hanken Grotesk (OFL), WOFF2 inkl. latin-ext („ı“) |
 | `designsystem.html` | Showcase: Designsystem + Varianten 1a–1h, hell und dunkel |
 
+## Prototyp 01–12 (gewählt: 1b, 1d, 1g)
+
+`prototype.html` ist die klickbare Baustellen-Strecke. Daten liegen nur im
+Browser (`localStorage` `rechnung-v2.proto`), Neuladen stellt den Schritt wieder
+her; Stammdaten → „Beispieldaten zurücksetzen“ setzt alles zurück.
+
+- 01 Start (1b, leer = 1c, Suche ab 8 Kunden) · 02 Neuer Kunde · 03 Rechnung
+  (Tage, Summen, „Wie beim letzten Mal“, Position antippen = ändern/löschen) ·
+  04 Art · 05 Eintrag (+ Neu) · 06 Menge + Tag (1d) · 08 Helfer · 09 Stammdaten-
+  Blatt (Kunden, Tätigkeiten mit Preis, Hell/Dunkel) · 10 Tagesabschluss ·
+  11 Prüfen (1g, Warnpunkt bei Lücken) · 12 Fertig.
+- **07 entfällt als Bildschirm:** „Hat jemand geholfen?“ steht unten auf 06.
+- Rückgängig 8 s unter der Frage; bei Helfern nimmt es beide Zeilen zurück.
+- Logik DOM-frei in `js/flow.js` (getestet), Bildschirme in `js/proto-screens.js`.
+- Noch ohne PDF (12 zeigt einen Hinweis), ohne Büro 13–18 und ohne Datenablage
+  in IndexedDB; Kunden ändern/sperren fehlt im Blatt.
+
 ## Varianten
 
 01: **1a** 2er-Raster mit Suchfeld ab 8 Kunden · **1b** große Kachel je offener
