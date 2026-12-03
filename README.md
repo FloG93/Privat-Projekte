@@ -30,6 +30,7 @@ raum/                   Raumrechner (aus dem Repo Arbeit übernommen, Adresse /r
 poster/                 Musik-Poster-Generator mit Release- und Beta-Kanal (ebenfalls aus Arbeit)
 bodennivel/             Ausgleichsmassen-Rechner mit Laser-Aufmaß (neu, mit Typen und Tests)
 rechnung/               Rechnungen mit Führungsmodus, USt und Sicherung (neu, mit Typen und Tests)
+rechnung-v2/            Entwurf und Prototypen des neuen Designs, Quelle der Design-Tokens (nicht veröffentlicht)
 shared/                 Gemeinsames Design und Hell/Dunkel (→ shared/README.md)
 tools/check-links.mjs   Prüft jeden relativen Verweis im Repository
 types/                  Minimale Typen, damit die Typprüfung ohne npm-Pakete läuft
