@@ -33,6 +33,7 @@ Sicherungsdateien, Routen. Die Unit-Tests von `rechnung/` sind unverändert grü
 | Baustelle | `ui/baustelle/start.js`, `finish.js` (Prüfen), `position-steps.js` (Fuß), `common.js` (Zurück), `master-sheet.js` (Hell/Dunkel) |
 | Büro | `ui/buero/invoices.js` (nur Status-Klasse), sonst CSS |
 | PDF | `js/pdf.js` (neuer Look, gleicher `PdfModel`) |
+| PDF-Vorschau | `ui/pdf-preview.js` + `css/pdf-preview.css`, zeigt die echte PDF-Datei mit pdf.js (`vendor/pdfjs/`, Apache-2.0) im Vollbild; Knopf „Vorschau“ in Prüfen, Fertig und Büro → Rechnungen |
 | Icons | `icons/*.png`, `favicon.svg`, `manifest.webmanifest` |
 | Ablage | `js/repo.js`: `openIndexedDbRepo` nimmt optional `dbName` (Vorgabe `rechnung`) |
 | Offline | `sw.js` (`CACHE` v3 → v11, neue Dateien in `ASSETS`), `tests/sw.test.mjs` (prüft auch WOFF2) |
@@ -70,8 +71,9 @@ Test-Job `rechnung-v2` in `tests.yml`, Abschnitt in `CLAUDE.md`.
 1. App neu laden (alten Stand installiert gehabt? Zweimal öffnen, damit der neue
    Service Worker greift). Vorhandene Rechnungen und Kunden da?
 2. Baustelle: Kunde → Position (Arbeit mit „Ja, Helfer“, Material) → Rückgängig →
-   „Für heute fertig“ → Prüfen → Rechnung erstellen → PDF teilen. PDF ansehen
-   (Umlaute, „ı“, €, § 35a-Kasten).
+   „Für heute fertig“ → Prüfen → „Vorschau“ (Vollbild, Zoom +/−, Schließen mit Knopf
+   und mit der Zurück-Taste) → Rechnung erstellen → PDF teilen. Vorschau prüfen
+   (Umlaute, „ı“, €, § 35a-Kasten). Büro → Rechnungen → „Vorschau“ → Drucken.
 3. Mit Handschuh: Knöpfe und Kacheln treffsicher? Lesbar in der Sonne (hell) und
    mit schwarzem Grund (dunkel)?
 4. Büro: Zahlung erfassen und zurücknehmen, Storno einer Testrechnung, Statistik,

@@ -10,7 +10,9 @@ import { modeFor, openSince } from '../baustelle/common.js'
 import { compact, el } from '../dom.js'
 import { cancelAndArchive } from '../issue.js'
 import { routeHash } from '../router.js'
-import { openPdf, pdfBlob, pdfFileName, shareFile } from '../share.js'
+import { openPdfPreview } from '../pdf-preview.js'
+import { pdfBlob, pdfFileName, shareFile } from '../share.js'
+import { base64ToBytes } from '../../crypto.js'
 import { officeTabs } from './common.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
@@ -168,7 +170,7 @@ export function renderOfficeInvoices(app) {
         el('span', { class: `status ${status.cls}` }, status.label),
         el('div', { class: 'invoice-actions' },
           ...compact(
-            el('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await pdfRecord(); if (r) openPdf(pdfBlob(r)) } }, 'PDF'),
+            el('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await pdfRecord(); if (r) await openPdfPreview({ bytes: base64ToBytes(r.data), fileName: pdfFileName(i), title: `Rechnung ${i.number ?? ''}`, actions: true }) } }, 'Vorschau'),
             el('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await pdfRecord(); if (r) await shareFile(pdfBlob(r), pdfFileName(i)) } }, 'Teilen'),
             state === 'issued' || state === 'overdue' ? el('button', { class: 'btn small', type: 'button', onclick: () => paymentForm(app, i, slot) }, 'Zahlung erfassen') : null,
             state === 'paid' ? el('button', { class: 'btn small', type: 'button', onclick: () => app.save(app.data.payments.filter((p) => p.invoiceId === i.id).map((p) => ({ store: 'payments', op: 'delete', id: p.id }))) }, 'Zahlung zurücknehmen') : null,

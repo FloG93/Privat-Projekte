@@ -76,6 +76,21 @@ export async function cancelAndArchive(app, original, issueDate, deps = BROWSER)
 }
 
 /**
+ * PDF einer offenen Rechnung für die Vorschau: genau so, wie es beim Erstellen
+ * archiviert würde, aber ohne etwas zu speichern oder eine Nummer zu verbrauchen.
+ * @param {AppState} app @param {string} invoiceId @param {string} issueDate @param {PdfDeps} [deps]
+ * @returns {Promise<{ bytes: Uint8Array, name: string }>}
+ */
+export async function previewPdf(app, invoiceId, issueDate, deps = BROWSER) {
+  const open = app.data.invoices.find((i) => i.id === invoiceId && i.status === 'open')
+  if (!open) throw new Error('Diese offene Rechnung gibt es nicht mehr.')
+  const customer = app.data.customers.find((c) => c.id === open.customerId)
+  const issued = issueInvoice(open, { company: app.data.company, customer, invoices: app.data.invoices, issueDate })
+  const record = await buildPdfRecordV2(issued, undefined, deps.JsPdf(), await deps.fonts())
+  return { bytes: base64ToBytes(record.data), name: `Rechnung-${issued.number ?? 'entwurf'}.pdf` }
+}
+
+/**
  * Das archivierte PDF einer erstellten Rechnung (nie neu erzeugt).
  * @param {AppState} app @param {Invoice} invoice
  * @returns {Promise<{ blob: Blob, name: string }>}

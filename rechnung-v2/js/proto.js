@@ -9,7 +9,8 @@ import { buildPositions, isoDay, shiftDay, totalsFor, UNDO_MS, fmtNum } from './
 import { stepQty } from './qty.js'
 import { emptyCustomer, helperRate, lastIssuedFor, newId, newOpenInvoice, nextInvoiceNumber, repeatPositions, validateIssue, defaultsForKind } from '../../rechnung/js/model.js'
 import { openApp, resetDemo } from './db.js'
-import { issueAndArchive, archivedPdf } from './issue-v2.js'
+import { issueAndArchive, archivedPdf, previewPdf } from './issue-v2.js'
+import { openPdfPreview } from '../../rechnung/js/ui/pdf-preview.js'
 import { getTheme, setTheme } from './theme.js'
 import * as S from './proto-screens.js'
 
@@ -274,7 +275,13 @@ const actions = {
   dayDone() { go('close') },
   closeNo() { ui.stack = []; ui.route = 'closeNo' },
   closeYes() { go('check') },
-  preview() { go('preview') },
+  async preview() {
+    const i = inv(); if (!i) return
+    try {
+      const { bytes, name } = await previewPdf(app, i.id, today())
+      await openPdfPreview({ bytes, fileName: name, title: 'Vorschau', hint: 'So sieht die Rechnung als PDF aus. Sie ist noch nicht erstellt.' })
+    } catch (e) { ui.createError = e instanceof Error ? e.message : 'Vorschau ging nicht.' }
+  },
   async create() {
     const i = inv(); if (!i) return
     try {

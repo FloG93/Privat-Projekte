@@ -13,6 +13,7 @@ import { encryptJson } from '../../rechnung/js/crypto.js'
 import { openApp, resetDemo } from './db.js'
 import { getTheme, setTheme } from './theme.js'
 import { cancelAndArchive, archivedPdf } from './issue-v2.js'
+import { openPdfPreview } from '../../rechnung/js/ui/pdf-preview.js'
 import { paymentChanges, undoPaymentChanges, recreateChanges, deleteOpenChanges, customerDeleteChanges } from './buero-logic.js'
 import { s13, s14, s15, s16, s17, s18, extractText } from './buero-screens.js'
 
@@ -149,8 +150,8 @@ const actions = {
     const inv = d().invoices.find((i) => i.id === el.dataset['id'])
     if (!inv) { flash('', NO_PDF); return }
     try {
-      window.open(URL.createObjectURL((await archivedPdf(app, inv)).blob), '_blank')
-      flash('PDF geöffnet.')
+      const { blob, name } = await archivedPdf(app, inv)
+      await openPdfPreview({ bytes: new Uint8Array(await blob.arrayBuffer()), fileName: name, title: `Rechnung ${inv.number ?? ''}`, actions: true })
     } catch (e) { flash('', e instanceof Error ? e.message : NO_PDF) }
   },
   async share(el) {

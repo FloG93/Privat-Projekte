@@ -87,7 +87,7 @@ function detail13(s, r) {
   const a = []
   if (st === 'open') a.push(`<a class="rz-btn bu-btn rz-btn--primary" href="prototype.html">Fortsetzen</a>`, btn('deleteOpen', `${icon('trash', 18)}Löschen`, 'danger', `data-id="${i.id}"`))
   else {
-    a.push(btn('pdf', `${icon('file', 18)}PDF`, 'ghost', `data-id="${i.id}"`), btn('share', `${icon('share', 18)}Teilen`, 'ghost', `data-id="${i.id}"`))
+    a.push(btn('pdf', `${icon('eye', 18)}Vorschau`, 'ghost', `data-id="${i.id}"`), btn('share', `${icon('share', 18)}Teilen`, 'ghost', `data-id="${i.id}"`))
     if (st === 'issued' || st === 'overdue') a.push(btn('payOpen', 'Zahlung erfassen', 'primary', `data-id="${i.id}"`))
     if (st === 'paid') a.push(btn('payUndo', `${icon('rotate', 18)}Zahlung zurücknehmen`, 'ghost', `data-id="${i.id}"`))
     if (st !== 'cancelled' && st !== 'cancellation') a.push(btn('cancelAsk', `${icon('ban', 18)}Stornieren`, 'danger', `data-id="${i.id}" data-v="plain"`), btn('cancelAsk', 'Stornieren und neu erstellen', 'danger', `data-id="${i.id}" data-v="recreate"`))
