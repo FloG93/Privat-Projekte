@@ -3,8 +3,8 @@
 Umsetzung des Entwurfs „Rechnung Designsystem“ (Claude Design) als reines
 HTML/CSS/JS ohne Build. Die laufende App `rechnung/` bleibt unverändert; V2
 wird hier vorbereitet und später in `rechnung/css/` und `rechnung/js/ui/`
-übernommen. **Absichtlich keine `index.html`** (`pages.yml` würde den Ordner
-sonst veröffentlichen). Ansehen: `npm start`, dann
+übernommen. Die `index.html` ist die Übersicht der Vorschauseiten; `pages.yml`
+veröffentlicht sie unter `/Privat-Projekte/rechnung-v2/`. Lokal ansehen: `npm start`, dann
 `http://localhost:8080/rechnung-v2/designsystem.html`.
 
 ## Inhalt
