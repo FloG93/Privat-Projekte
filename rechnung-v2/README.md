@@ -83,6 +83,25 @@ Smaragd. Stornorechnungen sind grau statt grün.
   `pdf-beispiele/`, neu erzeugen mit `node tools/make-sample-pdfs.mjs <Ordner>`.
 - Noch offen: Logo und Briefpapier-Elemente (es gab kein Logo), PDF/A, E-Rechnung.
 
+## App-Icon und Favicon
+
+Zeichen: weißer Kassenbon mit Zackenkante auf Smaragd (#0E7A52), die kurze dicke
+Zeile steht für den Gesamtbetrag. Es gab kein Logo, das Zeichen ist neu und
+bleibt in der Formfamilie des bisherigen Icons.
+
+- `icons/icon.svg` (abgerundet) und `icons/icon-maskable.svg` (randlos, Motiv auf
+  68 % verkleinert: bleibt in der Sicherheitszone, die Android als Kreis zuschneidet)
+- PNG: `icon-192`, `icon-512`, `icon-192-maskable`, `icon-512-maskable`,
+  `apple-touch-icon` (180, randlos), `favicon-32`, `favicon-48`; SVG-Favicon
+  `favicon.svg`
+- `manifest.webmanifest` (Themenfarbe Smaragd) und die Kopfzeilen der drei
+  Seiten sind eingetragen.
+- Neu rendern nach Änderung der SVG: `npx --yes -p playwright node tools/make-icons.mjs`
+  (Playwright nur als Hilfsprogramm).
+- Beim Übernehmen in `rechnung/`: Dateien kopieren, `manifest.webmanifest`
+  und `<link>`-Zeilen anpassen, **`CACHE` in `rechnung/sw.js` hochzählen** und neue
+  Icons in `ASSETS` eintragen.
+
 ## Varianten
 
 01: **1a** 2er-Raster mit Suchfeld ab 8 Kunden · **1b** große Kachel je offener
