@@ -68,8 +68,8 @@ Test-Job `rechnung-v2` in `tests.yml`, Abschnitt in `CLAUDE.md`.
 
 ## Prüfliste fürs Handy (vor dem Zusammenführen)
 
-1. App neu laden (alten Stand installiert gehabt? Zweimal öffnen, damit der neue
-   Service Worker greift). Vorhandene Rechnungen und Kunden da?
+1. App neu laden. Ab Cache v13 meldet die App ein Update selbst („Neue Version der
+   App ist da“ → Neu laden); davor zweimal öffnen. Vorhandene Rechnungen und Kunden da?
 2. Baustelle: Kunde → Position (Arbeit mit „Ja, Helfer“, Material) → Rückgängig →
    „Für heute fertig“ → Prüfen → „Vorschau“ (Vollbild, Zoom +/−, Schließen mit Knopf
    und mit der Zurück-Taste) → Rechnung erstellen → PDF teilen. Vorschau prüfen

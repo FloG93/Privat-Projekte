@@ -277,10 +277,13 @@ const actions = {
   closeYes() { go('check') },
   async preview() {
     const i = inv(); if (!i) return
-    try {
-      const { bytes, name } = await previewPdf(app, i.id, today())
-      await openPdfPreview({ bytes, fileName: name, title: 'Vorschau', hint: 'So sieht die Rechnung als PDF aus. Sie ist noch nicht erstellt.' })
-    } catch (e) { ui.createError = e instanceof Error ? e.message : 'Vorschau ging nicht.' }
+    await openPdfPreview({
+      bytes: async () => (await previewPdf(app, i.id, today())).bytes,
+      fileName: `Rechnung-${i.id}.pdf`,
+      title: 'Vorschau',
+      hint: 'So sieht die Rechnung als PDF aus. Sie ist noch nicht erstellt.',
+      confirm: { label: 'Passt – Rechnung erstellen', run: async () => { await actions['create']?.(root); render() } },
+    })
   },
   async create() {
     const i = inv(); if (!i) return
