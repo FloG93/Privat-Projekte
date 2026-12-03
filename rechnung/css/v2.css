@@ -167,3 +167,301 @@ body[data-rt] textarea {
   background: var(--accent);
   color: var(--accent-ink);
 }
+
+/* ---------------------------------------------------------------------------
+ * Bildschirme der Baustelle in den gewählten Formen (Entwürfe 1b, 1d, 1g).
+ * ------------------------------------------------------------------------- */
+
+/* Kacheln */
+.b-tile {
+  border-radius: var(--r-tile);
+  border: var(--bw) solid var(--line);
+  background: var(--tile);
+  min-height: var(--tile-h);
+  padding: 14px;
+  gap: 6px;
+  transition: background var(--dur) var(--ease);
+}
+.b-tile:active {
+  background: var(--tile-pressed);
+  border-color: var(--line-strong);
+}
+.b-tile:hover,
+.b-tile:focus-visible {
+  border-color: var(--line);
+}
+.b-tile[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-soft-ink);
+}
+.b-tile b {
+  font-family: var(--font-ui);
+  font-size: var(--fs);
+  line-height: 1.2;
+}
+.b-tile span {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.b-tile.open {
+  position: relative;
+  min-height: 128px;
+  padding-right: 52px;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  align-content: center;
+}
+.b-tile.open b {
+  font-size: 1.1em;
+  color: var(--text);
+}
+.b-tile.open .b-sub {
+  color: var(--text-2);
+}
+.b-tile.open .b-go {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  color: var(--accent-soft-ink);
+}
+.b-tag {
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-ink) !important;
+  font: 700 var(--fs-sm) var(--font-ui);
+}
+.b-btn.ghost {
+  background: transparent;
+  border-color: var(--line-strong);
+}
+.b-btn.dashed {
+  border-style: dashed;
+}
+a.b-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+/* Knöpfe */
+.b-btn {
+  border-radius: var(--r-ctrl);
+  border-width: var(--bw);
+  transition: background var(--dur) var(--ease);
+}
+.b-btn:active {
+  background: var(--tile-pressed);
+  color: var(--text);
+}
+.b-btn.primary {
+  border-color: transparent;
+}
+.b-btn.primary:active {
+  background: var(--accent);
+  filter: brightness(0.9);
+  color: var(--accent-ink);
+}
+.b-card {
+  border-radius: var(--r-card);
+  border: var(--bw) solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* Menge (1d): große Zahl, runde Schnellwahl, Tag als Chips */
+.b-stepper {
+  grid-template-columns: 76px minmax(0, 1fr) 76px;
+  align-items: center;
+}
+.b-stepper button {
+  min-height: 76px;
+  border: var(--bw) solid var(--line-strong);
+  border-radius: var(--r-tile);
+  background: var(--tile);
+}
+.b-stepper button:active {
+  background: var(--tile-pressed);
+}
+.b-stepper output {
+  background: transparent;
+  font-family: var(--font-num);
+  font-weight: 600;
+  font-size: clamp(1.8em, 11vw, var(--fs-num));
+  line-height: 1;
+}
+.b-chips {
+  gap: var(--gap);
+}
+.b-chips button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--chip-h);
+  border: var(--bw) solid var(--line-strong);
+  background: transparent;
+  font-weight: 600;
+}
+.b-chips button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-soft-ink);
+  font-weight: 700;
+}
+.b-chips button:active {
+  background: var(--tile-pressed);
+}
+
+/* Fuß mit dem wichtigsten Knopf in Daumenreichweite */
+.b-foot {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+}
+@media (max-width: 899px) {
+  .b-foot {
+    position: sticky;
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+    z-index: 3;
+    padding-bottom: 8px;
+    background: var(--bg);
+    border-top: var(--bw) solid var(--line);
+  }
+}
+.b-foot .b-q {
+  font-size: var(--fs);
+  font-family: var(--font-ui);
+  font-weight: 700;
+}
+.b-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-2);
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+
+/* Prüfen (1g): Betrag zuerst, dann Abhakliste */
+.b-hero {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0 4px;
+}
+.b-hero b {
+  font: 600 clamp(2.2rem, 13vw, 3.4rem) / 1.05 var(--font-num);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.b-hero span:last-child {
+  color: var(--text-2);
+}
+.b-checks {
+  display: grid;
+  border-radius: var(--r-card);
+  border: var(--bw) solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.b-check {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 14px 16px;
+  border-bottom: var(--bw) solid var(--line);
+}
+.b-check:last-child {
+  border-bottom: 0;
+}
+.b-check > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.b-check .b-label {
+  letter-spacing: 0.06em;
+}
+.b-val {
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.b-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.b-dot.na {
+  background: transparent;
+  border: var(--bw) solid var(--line-strong);
+  color: var(--text-2);
+}
+.b-dot.warn {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+.b-label {
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+/* Hell/Dunkel steht auf dem Handy im Stammdaten-Blatt, nicht in der Kopfzeile. */
+@media (max-width: 899px) {
+  #theme {
+    display: none;
+  }
+}
+
+/* Büro am Desktop: Seitenleiste links statt Reiter oben ---------------------- */
+@media (min-width: 900px) {
+  html[data-area='buero'] main.wrap {
+    max-width: 76rem;
+  }
+  html[data-area='buero'] .view:has(> .office-tabs) {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    column-gap: 2rem;
+    align-items: start;
+  }
+  html[data-area='buero'] .view:has(> .office-tabs) > * {
+    grid-column: 2;
+  }
+  html[data-area='buero'] .view:has(> .office-tabs) > .office-tabs {
+    grid-column: 1;
+    grid-row: 1 / span 40;
+    position: sticky;
+    top: 1rem;
+    display: grid;
+    gap: 4px;
+    padding: 14px;
+    border-radius: var(--r-card);
+    border: var(--bw) solid var(--line);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  html[data-area='buero'] .office-tabs a {
+    justify-content: flex-start;
+    min-height: var(--tap);
+    padding: 0 14px;
+    border-radius: var(--r-ctrl);
+    font-weight: 600;
+  }
+  html[data-area='buero'] .office-tabs a[aria-current='page'] {
+    background: var(--accent-soft);
+    color: var(--accent-soft-ink);
+    font-weight: 700;
+    box-shadow: none;
+  }
+}

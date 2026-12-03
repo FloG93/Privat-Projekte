@@ -28,12 +28,18 @@ sonst veröffentlichen). Ansehen: `npm start`, dann
   unverändert), App-Icon, Favicon, Manifest, Service Worker (`CACHE` v7).
 - **Stufe 2 (fertig):** Leiste unten (Baustelle | Büro | Stammdaten) auf dem Handy,
   Zurück als Pille mit Wort, schlanke Kopfzeile; ab 900 px bleibt die Leiste oben.
-- **Stufe 3 (teilweise):** Rückgängig-Hinweis steht im Fluss oben und verdeckt
-  nichts. „Hat jemand geholfen?“ war in der App schon Teil von „Menge“.
-- **Offen:** Kacheln und Kartenformen der Bildschirme (01 als 1b, Prüfen als 1g),
-  Büro-Seitenleiste auf dem Desktop, Hell/Dunkel ins Stammdaten-Blatt, Bedienung
-  mit Handschuh prüfen. Die App rechnet und speichert unverändert; die
-  Fachlogik und die Tests von `rechnung/` sind nicht angefasst.
+- **Stufe 3 (fertig):** Bildschirme in den gewählten Formen: Start als **1b**
+  (große Kachel mit Pfeil je offener Rechnung, „Neuer Kunde“ gestrichelt, übrige
+  Kunden klein), Menge als **1d** (große Zahl, Schnellwahl und Tag als Chips,
+  „Hat jemand geholfen?“ im Fuß in Daumenreichweite), Prüfen als **1g** (Betrag
+  zuerst, Abhakliste mit Warnpunkt bei Lücken, § 35a nur bei Privatkunden).
+  Rückgängig-Hinweis im Fluss oben, Hell/Dunkel im Stammdaten-Blatt,
+  Büro am Desktop mit Seitenleiste.
+- **Offen:** Bedienung mit Handschuh und in praller Sonne am echten Gerät prüfen;
+  Büro-Bildschirme (Rechnungsliste, Statistik, Formulare) übernehmen die neuen
+  Farben und Schriften, sind aber noch nicht auf die Karten- und Tabellenformen
+  aus `buero.html` umgestellt. Fachlogik und Tests von `rechnung/` sind nicht
+  angefasst (nur `openIndexedDbRepo` bekam die Option `dbName`).
 
 ## Gemeinsamer Datenbestand
 
