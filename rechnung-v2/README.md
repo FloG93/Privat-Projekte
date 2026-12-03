@@ -56,8 +56,32 @@ nur die Oberfläche. Eigene Demodaten in `localStorage` `rechnung-v2.buero`
 - 18 Sicherung: Erinnerung, echte Verschlüsselung (PBKDF2 + AES-GCM), Prüfen und
   Einspielen, Zwischenstände, Gerätestatus.
 - Logik in `js/buero-logic.js`, getestet.
-- Noch offen: PDF (Schritt 5), Anbindung an die echte IndexedDB-Ablage, Baustellen-
+- Noch offen: Anbindung an die echte IndexedDB-Ablage, Baustellen-
   und Büro-Prototyp teilen noch keinen Datenbestand.
+
+## Rechnungs-PDF (A4)
+
+`js/pdf-v2.js` zeichnet das PDF im neuen Look. Es nimmt denselben `PdfModel`
+(`rechnung/js/pdf-model.js`) wie die laufende App, also **dieselben Zahlen und
+Pflichtangaben** (Anschriften, Steuernummer, Nummer, Datum, Leistungszeitraum,
+Netto je Satz, § 35a-Kasten mit Hinweis auf unbare Zahlung, Aufbewahrungshinweis,
+Bankverbindung, Zahlungsziel, Storno-Bezug). Maße und Anschriftfeld bleiben
+nach DIN 5008 unverändert, Seitenumbruch und Fußzeile auch.
+
+Neuer Look: Smaragd-Kopfband und Farbquadrat vor dem Firmennamen · Titel mit
+kurzer Farblinie · getönte Tabellenkopfzeile · Gruppen mit Farbmarke · der
+Gesamtbetrag als Farbfläche · § 35a-Kasten getönt mit Farbbalken · Fußlinie in
+Smaragd. Stornorechnungen sind grau statt grün.
+
+- Büro 13: „PDF“ öffnet, „Teilen“ übergibt die echte Datei (Teilen-Menü oder
+  Download). Im Prototyp wird sie frisch erzeugt; in der App kommt sie aus dem
+  Archiv (`pdfs`, SHA-256), nie neu.
+- Schrift bleibt **Noto Sans** (OFL, deckt „ı“ und „€“ ab). Hanken Grotesk gibt es
+  hier nur als variable WOFF2, jsPDF braucht statische TTF. Wer die Hausschrift
+  im PDF will, legt statische TTF unter `rechnung/vendor/fonts/` ab.
+- Beispiele (Privat mit § 35a und Helfern, Firma, Storno, mehrseitig mit „ı“/„Ł“):
+  `pdf-beispiele/`, neu erzeugen mit `node tools/make-sample-pdfs.mjs <Ordner>`.
+- Noch offen: Logo und Briefpapier-Elemente (es gab kein Logo), PDF/A, E-Rechnung.
 
 ## Varianten
 

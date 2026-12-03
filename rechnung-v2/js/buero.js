@@ -9,7 +9,10 @@ import { newId } from '../../rechnung/js/model.js'
 import { reminderState, readBackupFile, backupFileName } from '../../rechnung/js/backup.js'
 import { encryptJson } from '../../rechnung/js/crypto.js'
 import { load, save, seed, snapshot, core, applyCore } from './buero-store.js'
-import { recordPayment, undoPayments, cancelInvoice, deleteOpen, customerDeletable, listRows } from './buero-logic.js'
+import { recordPayment, undoPayments, cancelInvoice, deleteOpen, customerDeletable } from './buero-logic.js'
+import { buildPdfModel } from '../../rechnung/js/pdf-model.js'
+import { loadPdfFonts } from '../../rechnung/js/pdf-fonts.js'
+import { renderInvoicePdfV2 } from './pdf-v2.js'
 import { s13, s14, s15, s16, s17, s18, extractText } from './buero-screens.js'
 
 /** @typedef {'rechnungen'|'statistik'|'firma'|'taetigkeiten'|'kunden'|'sicherung'} Section */
@@ -95,7 +98,7 @@ function themeChips() {
   return `<span class="rz-chips">${['hell', 'dunkel'].map((t) => `<button type="button" class="rz-chip" data-act="theme" data-v="${t}" aria-pressed="${d.theme === t}">${t === 'hell' ? 'Hell' : 'Dunkel'}</button>`).join('')}</span>`
 }
 
-/** @param {string} name @param {string} text @param {string} [type] */
+/** @param {string} name @param {string | Blob} text @param {string} [type] */
 function download(name, text, type = 'text/plain') {
   const url = URL.createObjectURL(new Blob([text], { type }))
   const a = Object.assign(document.createElement('a'), { href: url, download: name })
@@ -103,7 +106,15 @@ function download(name, text, type = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
-const PDF_NOTE = 'Im Prototyp gibt es noch kein PDF. Es kommt mit dem Rechnungs-PDF (Schritt 5), immer als archiviertes Original.'
+/** PDF der erstellten Rechnung im V2-Look (im Prototyp frisch erzeugt, in der App aus dem Archiv). @param {string} id */
+async function makePdf(id) {
+  const inv = d.invoices.find((i) => i.id === id)
+  const jspdf = /** @type {any} */ (window).jspdf
+  if (!inv || !inv.company || !inv.customer || !jspdf) throw new Error('Für diese Rechnung gibt es kein PDF.')
+  const original = inv.cancels ? d.invoices.find((o) => o.id === inv.cancels) : undefined
+  const doc = renderInvoicePdfV2(buildPdfModel(inv, original), inv.company, inv.customer, jspdf.jsPDF, await loadPdfFonts())
+  return { blob: doc.output('blob'), name: `Rechnung-${inv.number ?? 'entwurf'}.pdf` }
+}
 
 /** @type {Record<string, (el: HTMLElement) => void | Promise<void>>} */
 const actions = {
@@ -112,11 +123,21 @@ const actions = {
   year(el) { ui.year = Number(el.dataset['v']); ui.expanded = '' },
   basis(el) { ui.basis = el.dataset['v'] === 'payment' ? 'payment' : 'invoice' },
   expand(el) { const id = el.dataset['id'] ?? ''; ui.expanded = ui.expanded === id ? '' : id; ui.confirm = null; ui.payForm = null; flash('') },
-  pdf() { flash(PDF_NOTE) },
-  share(el) {
-    const r = listRows(d, { filter: 'all', year: ui.year }, today()).find((x) => x.invoice.id === el.dataset['id'])
-    if (r && typeof navigator.share === 'function') navigator.share({ title: `Rechnung ${r.invoice.number ?? ''}`, text: `${r.name} · ${r.invoice.number}` }).catch(() => {})
-    flash(PDF_NOTE)
+  async pdf(el) {
+    try {
+      const { blob } = await makePdf(el.dataset['id'] ?? '')
+      window.open(URL.createObjectURL(blob), '_blank')
+      flash('PDF geöffnet.')
+    } catch (e) { flash('', e instanceof Error ? e.message : 'PDF ging nicht.') }
+  },
+  async share(el) {
+    try {
+      const { blob, name } = await makePdf(el.dataset['id'] ?? '')
+      const file = new File([blob], name, { type: 'application/pdf' })
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name }).catch(() => {})
+      else download(name, blob, 'application/pdf')
+      flash('PDF bereit zum Teilen.')
+    } catch (e) { flash('', e instanceof Error ? e.message : 'Teilen ging nicht.') }
   },
   payOpen(el) {
     const i = d.invoices.find((x) => x.id === el.dataset['id']); if (!i?.totals) return
