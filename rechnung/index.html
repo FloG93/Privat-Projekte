@@ -5,20 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Rechnung – Baustelle und Büro</title>
     <meta name="description" content="Rechnungen für Handwerk und Garten: Positionen auf der Baustelle erfassen, Rechnung mit Umsatzsteuer als PDF erstellen und teilen." />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0E7A52" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Rechnung" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <script type="module">
       import { applyStoredTheme } from '../shared/js/theme.js'
       applyStoredTheme()
     </script>
     <link rel="stylesheet" href="../shared/css/ui.css" />
+    <link rel="stylesheet" href="css/fonts.css" />
+    <link rel="stylesheet" href="css/tokens.css" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="css/baustelle.css" />
+    <link rel="stylesheet" href="css/v2.css" />
   </head>
   <body>
     <header class="appbar">
@@ -30,8 +34,9 @@
       </div>
     </header>
     <div id="banner" class="wrap"></div>
+    <div class="wrap"><div id="toast" class="toast" role="status" hidden></div></div>
     <main id="app" class="wrap"></main>
-    <div id="toast" class="toast" role="status" hidden></div>
+    <nav id="bottomnav" aria-label="Bereiche"></nav>
     <div id="sheet-root"></div>
     <script src="vendor/jspdf/jspdf.umd.min.js"></script>
     <script type="module" src="js/main.js"></script>

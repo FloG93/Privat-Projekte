@@ -6,6 +6,7 @@
 
 import { formatMoney, moneyInput, parseMoney } from '../../format.js'
 import { defaultsForKind, emptyCustomer, newId } from '../../model.js'
+import { currentTheme, toggleTheme } from '../../../../shared/js/theme.js'
 import { el, openSheet } from '../dom.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
@@ -208,7 +209,13 @@ export function openMasterSheet(app, tab) {
       }
       body.replaceChildren(header, tabs, list, el('button', { class: 'b-btn', type: 'button', onclick: () => edit(() => body.append(catalogForm(app, newCatalogEntry('work'), back))) }, '+ Tätigkeit anlegen'))
     }
-    body.append(el('p', { class: 'muted' }, 'Nach dem Schließen geht es genau dort weiter, wo du warst.'))
+    // Hell/Dunkel wohnt hier statt in der Kopfzeile (Entwurf: oben nur Frage und Zurück).
+    body.append(
+      chips('Darstellung', [['light', 'Hell'], ['dark', 'Dunkel']], currentTheme(), (value) => {
+        if (currentTheme() !== value) toggleTheme()
+      }).node,
+      el('p', { class: 'muted' }, 'Nach dem Schließen geht es genau dort weiter, wo du warst.'),
+    )
   }
   /** @param {() => void} show */
   const edit = (show) => {

@@ -227,13 +227,12 @@ export function renderAmount(app, route) {
         el('span', {}, `${formatHours(draft.quantity)} ${draft.entry.unit} × ${formatMoney(draft.entry.unitCents)}`), el('span', { class: 'num' }, `${formatMoney(net)} netto`),
         ...(mode === 'regular' ? [el('span', { class: 'muted' }, `Kunde zahlt (inkl. ${draft.entry.vatRate} % USt)`), el('span', { class: 'num muted' }, formatMoney(grossOf(net, draft.entry.vatRate, mode)))] : []))),
       ...(work
-        ? [
+        ? [el('div', { class: 'b-foot' },
             el('p', { class: 'b-q' }, 'Hat jemand geholfen?'),
             el('div', { class: 'b-tiles two' },
-              el('button', { class: 'b-btn primary huge', type: 'button', disabled: draft.quantity <= 0, onclick: () => savePositions(app, draft, false) }, 'Nein'),
-              el('button', { class: 'b-btn huge', type: 'button', disabled: draft.quantity <= 0, onclick: () => { draft.helperHours = draft.quantity; savePositionDraft(draft); location.hash = hash(id, 'helfer') } }, 'Ja')),
-          ]
-        : [el('button', { class: 'b-btn primary huge', type: 'button', disabled: draft.quantity <= 0, onclick: () => savePositions(app, draft, false) }, 'Speichern')]),
+              el('button', { class: 'b-btn primary huge', type: 'button', disabled: draft.quantity <= 0, onclick: () => savePositions(app, draft, false) }, 'Nein, speichern'),
+              el('button', { class: 'b-btn huge', type: 'button', disabled: draft.quantity <= 0, onclick: () => { draft.helperHours = draft.quantity; savePositionDraft(draft); location.hash = hash(id, 'helfer') } }, 'Ja')))]
+        : [el('div', { class: 'b-foot' }, el('button', { class: 'b-btn primary huge', type: 'button', disabled: draft.quantity <= 0, onclick: () => savePositions(app, draft, false) }, 'Speichern'))]),
     )
   }
   draw()

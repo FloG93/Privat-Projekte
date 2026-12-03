@@ -1,0 +1,159 @@
+/* GENERIERT aus tokens.json (node tools/build-tokens.mjs) – nicht von Hand ändern.
+   Anwendung: <html data-rt="bs-hell"> | bs-dunkel | bu-hell | bu-dunkel.
+   bs = Baustelle (groß, harter Kontrast), bu = Büro (ruhiger, dichter). */
+
+[data-rt] {
+  --font-ui: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-num: 'Space Grotesk', system-ui, sans-serif;
+  --r-ctrl: 14px;
+  --r-tile: 18px;
+  --r-card: 22px;
+  --r-pill: 99px;
+  --dur: .18s;
+  --ease: ease;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s7: 32px;
+}
+
+[data-rt^="bs"] {
+  --tap: 68px;
+  --tile-h: 96px;
+  --chip-h: 56px;
+  --fs: 19px;
+  --fs-sm: 16px;
+  --fs-q: 30px;
+  --fs-num: 64px;
+  --fs-eyebrow: 14px;
+  --gap: 12px;
+  --pad: 20px;
+  --bw: 2px;
+  --focus-w: 4px;
+}
+
+[data-rt^="bu"] {
+  --tap: 44px;
+  --tile-h: 64px;
+  --chip-h: 40px;
+  --fs: 15px;
+  --fs-sm: 13px;
+  --fs-q: 22px;
+  --fs-num: 34px;
+  --fs-eyebrow: 12px;
+  --gap: 8px;
+  --pad: 16px;
+  --bw: 1px;
+  --focus-w: 3px;
+  --r-ctrl: 10px;
+  --r-tile: 15px;
+}
+
+[data-rt="bs-hell"] {
+  --bg: #f4f3ef;
+  --surface: #ffffff;
+  --tile: #ffffff;
+  --tile-pressed: #e4e3dc;
+  --input: #ffffff;
+  --line: #8f8e86;
+  --line-strong: #1a1d22;
+  --text: #0b0c0e;
+  --text-2: #25292f;
+  --text-3: #3d424a;
+  --accent: #085c3c;
+  --accent-ink: #ffffff;
+  --accent-soft: #d3efe2;
+  --accent-soft-ink: #053824;
+  --warn-soft: #ffe08a;
+  --warn-ink: #3d2b00;
+  --danger: #a1160f;
+  --danger-soft: #fde1de;
+  --danger-ink: #5c0b06;
+  --focus: #0b0c0e;
+  --shadow: 0 1px 0 rgba(20,24,31,.04), 0 6px 18px rgba(20,24,31,.08);
+  --frame: #1b1e24;
+}
+
+[data-rt="bs-dunkel"] {
+  --bg: #000000;
+  --surface: #0d0f13;
+  --tile: #14171c;
+  --tile-pressed: #262a32;
+  --input: #0d0f13;
+  --line: #5d636d;
+  --line-strong: #e8eaee;
+  --text: #ffffff;
+  --text-2: #eef0f3;
+  --text-3: #c9ced6;
+  --accent: #6ee7b4;
+  --accent-ink: #00180e;
+  --accent-soft: #0d3527;
+  --accent-soft-ink: #c8f7e2;
+  --warn-soft: #4a3a00;
+  --warn-ink: #ffe27a;
+  --danger: #ff8a80;
+  --danger-soft: #3d0f0c;
+  --danger-ink: #ffd6d1;
+  --focus: #ffffff;
+  --shadow: inset 0 1px 0 rgba(255,255,255,.05);
+  --frame: #1b1e24;
+}
+
+[data-rt="bu-hell"] {
+  --bg: #efeee9;
+  --surface: #ffffff;
+  --tile: #f6f5f1;
+  --tile-pressed: #e9e8e2;
+  --input: #ffffff;
+  --line: rgba(20,24,31,.10);
+  --line-strong: rgba(20,24,31,.28);
+  --text: #14181f;
+  --text-2: #2c313a;
+  --text-3: #5a606b;
+  --accent: #0e7a52;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcf1e7;
+  --accent-soft-ink: #0a4a33;
+  --warn-soft: #fbe7b5;
+  --warn-ink: #4a3300;
+  --danger: #b3261e;
+  --danger-soft: #fbe3e1;
+  --danger-ink: #5c0b06;
+  --focus: #14181f;
+  --shadow: 0 1px 0 rgba(20,24,31,.03), 0 8px 26px rgba(20,24,31,.07);
+  --frame: #1b1e24;
+}
+
+[data-rt="bu-dunkel"] {
+  --bg: #0a0c10;
+  --surface: #13161d;
+  --tile: #191c23;
+  --tile-pressed: #23272f;
+  --input: #0f1217;
+  --line: rgba(255,255,255,.08);
+  --line-strong: rgba(255,255,255,.26);
+  --text: #f7f8fa;
+  --text-2: #dfe2e8;
+  --text-3: #9aa0ac;
+  --accent: #5bd6a0;
+  --accent-ink: #0c0e12;
+  --accent-soft: #173a2c;
+  --accent-soft-ink: #bff0d9;
+  --warn-soft: #3a2e10;
+  --warn-ink: #f3d48e;
+  --danger: #f06363;
+  --danger-soft: #3a1616;
+  --danger-ink: #ffc9c9;
+  --focus: #f7f8fa;
+  --shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 10px 34px rgba(0,0,0,.4);
+  --frame: #1b1e24;
+}
+
+/* Fokus und Bewegung */
+[data-rt] button:focus-visible,
+[data-rt] a:focus-visible,
+[data-rt] input:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { [data-rt] * { transition: none !important; animation: none !important; } }

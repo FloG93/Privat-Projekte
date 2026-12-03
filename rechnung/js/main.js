@@ -5,7 +5,7 @@
  * Router starten. Zwei Bereiche: Baustelle (Führungsmodus) und Büro.
  */
 
-import { wireThemeToggle } from '../../shared/js/theme.js'
+import { currentTheme, wireThemeToggle } from '../../shared/js/theme.js'
 import { reminderState, shouldSnapshot, takeSnapshot } from './backup.js'
 import { todayISO } from './format.js'
 import { newId } from './model.js'
@@ -14,6 +14,7 @@ import { createAppState } from './ui/app-state.js'
 import { el, openSheet, toast } from './ui/dom.js'
 import { importLegacy } from './ui/import-legacy.js'
 import { showInstallHint, updateOfflineStatus } from './ui/install-hint.js'
+import { bottomNav } from './ui/bottom-nav.js'
 import { parseRoute, routeHash } from './ui/router.js'
 import { viewFor } from './ui/views.js'
 
@@ -22,6 +23,7 @@ import { viewFor } from './ui/views.js'
 const main = /** @type {HTMLElement} */ (document.querySelector('#app'))
 const nav = /** @type {HTMLElement} */ (document.querySelector('#nav'))
 const bannerBox = /** @type {HTMLElement} */ (document.querySelector('#banner'))
+const bottom = /** @type {HTMLElement} */ (document.querySelector('#bottomnav'))
 
 /**
  * Hinweisband oben: Fehler bleiben stehen, Hinweise lassen sich wegklicken.
@@ -77,17 +79,29 @@ function readLegacy(key) {
   }
 }
 
+/**
+ * Wählt die Design-Tokens: Baustelle oder Büro × hell oder dunkel (`css/tokens.css`).
+ * Auf <body>, nicht auf <html>: So überschreiben sie die Vorgaben aus
+ * `shared/css/ui.css` ohne Streit um die Spezifität.
+ * @param {string} area
+ */
+function applyTokens(area) {
+  document.body.dataset['rt'] = `${area === 'buero' ? 'bu' : 'bs'}-${currentTheme() === 'dark' ? 'dunkel' : 'hell'}`
+}
+
 let renderToken = 0
 /** @param {AppState} app */
 async function render(app) {
   const token = ++renderToken
   const route = parseRoute(location.hash)
   document.documentElement.dataset['area'] = route.area
+  applyTokens(route.area)
   document.documentElement.dataset['backupDue'] = String(reminderState(app.data.app?.lastBackupAt ?? null, todayISO()) !== 'ok')
   nav.replaceChildren(
     el('a', { href: '#/baustelle', ...(route.area === 'baustelle' ? { 'aria-current': 'page' } : {}) }, 'Baustelle'),
     el('a', { href: '#/buero', ...(route.area === 'buero' ? { 'aria-current': 'page' } : {}) }, 'Büro'),
   )
+  bottom.replaceChildren(bottomNav(app, route))
   try {
     const node = await viewFor(route)(app, route)
     if (token === renderToken) main.replaceChildren(node)
@@ -216,6 +230,10 @@ async function start() {
     window.scrollTo(0, 0)
   })
   wireThemeToggle(document.querySelector('#theme'))
+  // Hell/Dunkel kann per Knopf oder per Systemeinstellung wechseln.
+  const retheme = () => applyTokens(document.documentElement.dataset['area'] ?? 'baustelle')
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme)
   await render(app)
   if (!app.data.app?.askedTaxMode && app.data.company.taxPeriods.every((p) => p.mode === 'small')) askTaxMode(app)
 }

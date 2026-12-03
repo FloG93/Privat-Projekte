@@ -5,11 +5,13 @@
 
 import { emptyCustomer, newOpenInvoice } from '../../model.js'
 import { el } from '../dom.js'
+import { icon } from '../icons.js'
 import { routeHash } from '../router.js'
 import { bar, openSince } from './common.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
 /** @typedef {import('../../model.js').Customer} Customer */
+/** @typedef {import('../../model.js').Invoice} Invoice */
 
 /** Ab so vielen Kunden erscheint ein Suchfeld. */
 const SEARCH_FROM = 8
@@ -38,32 +40,40 @@ export function renderStart(app) {
   const withOpen = active.filter((c) => open.some((i) => i.customerId === c.id)).sort((a, b) => a.name.localeCompare(b.name, 'de'))
   const rest = active.filter((c) => !withOpen.includes(c)).sort((a, b) => lastUse(b).localeCompare(lastUse(a)) || a.name.localeCompare(b.name, 'de'))
 
-  /** @param {Customer} c */
-  const tile = (c) => {
+  /** @param {Customer} c @param {Invoice[]} opens */
+  const go = (c, opens) => {
+    if (opens.length > 0) location.hash = routeHash({ area: 'baustelle', screen: 'kunde', params: { customerId: c.id } })
+    else void startInvoice(app, c.id)
+  }
+  /** Kunde mit offener Rechnung: große Kachel mit Pfeil (Entwurf 1b). @param {Customer} c */
+  const openTile = (c) => {
     const opens = open.filter((i) => i.customerId === c.id)
     return el(
       'button',
-      {
-        class: 'b-tile',
-        type: 'button',
-        'data-name': c.name.toLowerCase(),
-        onclick: () => {
-          if (opens.length > 0) location.hash = routeHash({ area: 'baustelle', screen: 'kunde', params: { customerId: c.id } })
-          else void startInvoice(app, c.id)
-        },
-      },
+      { class: 'b-tile open', type: 'button', 'data-name': c.name.toLowerCase(), onclick: () => go(c, opens) },
+      el('span', { class: 'b-tag' }, opens.length > 1 ? `${opens.length} offene Rechnungen` : 'Offene Rechnung'),
       el('b', {}, c.name),
-      el('span', {}, [c.street, `${c.zip} ${c.city}`.trim()].filter((s) => s !== '').join(', ')),
-      ...opens.map((i) => el('span', { class: 'b-badge' }, `Offen seit ${openSince(i)}${i.title ? ` · ${i.title}` : ''} · ${i.positions.length} Pos.`)),
+      ...opens.map((i) => el('span', { class: 'b-sub' }, `seit ${openSince(i)}${i.title ? ` · ${i.title}` : ''} · ${i.positions.length} ${i.positions.length === 1 ? 'Position' : 'Positionen'}`)),
+      el('i', { class: 'b-go' }, icon('chevron', 28)),
     )
   }
+  /** Übriger Kunde: kleine Kachel. @param {Customer} c */
+  const tile = (c) =>
+    el(
+      'button',
+      { class: 'b-tile', type: 'button', 'data-name': c.name.toLowerCase(), onclick: () => go(c, []) },
+      el('b', {}, c.name),
+      el('span', {}, `${c.kind === 'business' ? 'Firma · ' : ''}${`${c.zip} ${c.city}`.trim()}`),
+    )
+  const newCustomer = el('a', { class: 'b-btn ghost dashed', href: routeHash({ area: 'baustelle', screen: 'neuer-kunde', params: {} }) }, icon('plus', 24), 'Neuer Kunde')
   const lists = el(
     'div',
     { class: 'stack' },
     withOpen.length > 0 ? el('div', { class: 'b-label' }, 'Offene Rechnungen') : null,
-    withOpen.length > 0 ? el('div', { class: 'b-tiles' }, ...withOpen.map(tile)) : null,
-    rest.length > 0 ? el('div', { class: 'b-label' }, withOpen.length > 0 ? 'Weitere Kunden' : 'Kunden') : null,
-    el('div', { class: 'b-tiles' }, ...rest.map(tile)),
+    withOpen.length > 0 ? el('div', { class: 'b-tiles' }, ...withOpen.map(openTile)) : null,
+    el('div', { class: 'b-label' }, withOpen.length > 0 ? 'Andere Kunden' : 'Kunden'),
+    newCustomer,
+    rest.length > 0 ? el('div', { class: 'b-tiles two' }, ...rest.map(tile)) : null,
   )
   const search =
     active.length > SEARCH_FROM
@@ -86,8 +96,6 @@ export function renderStart(app) {
     el('p', { class: 'b-q' }, 'Für wen arbeitest du heute?'),
     search,
     lists,
-    el('a', { class: 'b-tile add', href: routeHash({ area: 'baustelle', screen: 'neuer-kunde', params: {} }), style: 'text-decoration:none' },
-      el('b', {}, '+ Neuer Kunde'), el('span', {}, 'Name und Adresse, mehr nicht')),
   )
 }
 

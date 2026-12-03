@@ -6,10 +6,11 @@
 
 import { reminderState } from '../../backup.js'
 import { invoiceTotals } from '../../calc.js'
-import { formatDate, formatMoney, todayISO } from '../../format.js'
+import { addDays, formatDate, formatMoney, todayISO } from '../../format.js'
 import { issueInvoice, newOpenInvoice, nextInvoiceNumber, serviceRange, validateIssue } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
 import { compact, el } from '../dom.js'
+import { icon } from '../icons.js'
 import { buildPdfRecord, issueAndArchive } from '../issue.js'
 import { routeHash } from '../router.js'
 import { openPdf, pdfBlob, pdfFileName, shareFile } from '../share.js'
@@ -102,25 +103,35 @@ export function renderReview(app, route) {
     const mode = taxModeAt(app.data.company.taxPeriods, range.to)
     const t = invoiceTotals(invoice.positions, mode)
     const split = errors.some((e) => e.includes('Stichtag'))
+    const days = customer?.paymentDays ?? app.data.company.paymentDays
+    const customerBad = errors.some((e) => e.startsWith('Beim Kunden') || e.startsWith('Der Kunde'))
+    /** @type {[boolean, boolean, string, string][]} ok, entfällt, Titel, Text */
+    const rows = [
+      [!customerBad, false, 'Kunde', customer ? [customer.name, customer.street, `${customer.zip} ${customer.city}`.trim()].filter((x) => x !== '').join(', ') : ''],
+      [invoice.positions.length > 0, false, 'Leistung', `${formatDate(range.from)} – ${formatDate(range.to)} · ${invoice.positions.length} ${invoice.positions.length === 1 ? 'Position' : 'Positionen'}`],
+      [!errors.some((e) => e.includes('Rechnungsdatum')), false, 'Rechnung', `Nr. ${nextInvoiceNumber(app.data.invoices, date.value || todayISO(), app.data.company.startNumber)} · ${formatDate(date.value || todayISO())}`],
+      [true, false, 'Zahlungsziel', days > 0 ? `${days} Tage, bis ${formatDate(addDays(date.value || todayISO(), days))}` : 'sofort fällig'],
+      ...(customer?.kind === 'business'
+        ? /** @type {[boolean, boolean, string, string][]} */ ([[true, true, '§\u00a035a EStG', 'Entfällt bei Firmenkunden']])
+        : customer?.kind === 'private' && app.data.company.show35a && t.labor.net > 0
+          ? /** @type {[boolean, boolean, string, string][]} */ ([[true, false, '§\u00a035a EStG', `${formatMoney(t.labor.gross)} Arbeits- und Fahrtkosten, steht auf der Rechnung`]])
+          : []),
+    ]
+    const checkRows = rows.map(([ok, na, title, text]) =>
+      el('div', { class: 'b-check' },
+        el('span', { class: `b-dot${na ? ' na' : ok ? '' : ' warn'}` }, icon(na ? 'minus' : ok ? 'check' : 'warn', 16)),
+        el('span', {}, el('span', { class: 'b-label' }, title), el('span', { class: 'b-val' }, text))),
+    )
     root.replaceChildren(...compact(
       bar(app, 'Rechnung prüfen', hash(id, 'abschluss')),
       el(
         'div',
-        { class: 'b-card' },
-        el('div', { class: 'b-label' }, `Rechnung ${nextInvoiceNumber(app.data.invoices, date.value || todayISO(), app.data.company.startNumber)} · ${customer?.name ?? ''}`),
-        el(
-          'div',
-          { class: 'b-sum' },
-          ...(mode === 'regular'
-            ? [el('span', {}, 'Netto'), el('span', { class: 'num' }, formatMoney(t.net)), ...t.byRate.flatMap((r) => [el('span', {}, `${r.rate} % USt`), el('span', { class: 'num' }, formatMoney(r.vat))])]
-            : [el('span', { class: 'muted' }, 'Kleinunternehmer, ohne USt'), el('span', {})]),
-          el('span', { class: 'total' }, 'Gesamt'),
-          el('span', { class: 'num total' }, formatMoney(t.gross)),
-        ),
-        customer?.kind === 'private' && app.data.company.show35a && t.labor.net > 0
-          ? el('span', { class: 'muted' }, `Arbeits- und Fahrtkosten nach § 35a EStG: ${formatMoney(t.labor.gross)} – steht auf der Rechnung, damit dein Kunde sie absetzen kann.`)
-          : null,
+        { class: 'b-hero' },
+        el('span', { class: 'b-label' }, 'Kunde zahlt'),
+        el('b', { class: 'num' }, formatMoney(t.gross)),
+        el('span', {}, mode === 'regular' ? `${formatMoney(t.net)} netto + ${formatMoney(t.vat)} USt${t.byRate.length === 1 ? ` (${t.byRate[0]?.rate} %)` : ''}` : 'Kleinunternehmer, ohne USt'),
       ),
+      el('div', { class: 'b-checks' }, ...checkRows),
       el('label', { class: 'field' }, el('span', { class: 'field-label' }, `Rechnungsdatum (frühestens ${formatDate(range.to)})`), date),
       errors.length > 0 ? el('div', { class: 'card error stack', role: 'alert' }, el('b', {}, 'Das fehlt noch:'), el('ul', {}, ...errors.map((e) => el('li', {}, e)))) : null,
       split ? el('button', { class: 'b-btn huge', type: 'button', onclick: () => splitAtCutoff(app, invoice) }, 'Aufteilen') : null,
@@ -133,7 +144,7 @@ export function renderReview(app, route) {
           openPdf(pdfBlob(await buildPdfRecord(preview)))
         },
       }, 'Vorschau ansehen'),
-      el('button', {
+      el('div', { class: 'b-foot' }, el('button', {
         class: 'b-btn primary huge',
         type: 'button',
         disabled: errors.length > 0,
@@ -153,7 +164,7 @@ export function renderReview(app, route) {
           }
         },
       }, 'Rechnung erstellen'),
-      el('p', { class: 'muted' }, 'Danach ist die Rechnung festgeschrieben. Korrekturen nur noch per Storno im Büro.'),
+      el('p', { class: 'b-note' }, icon('lock', 18), 'Danach nicht mehr änderbar, nur Storno.')),
     ))
   }
   date.addEventListener('change', draw)

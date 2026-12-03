@@ -38,9 +38,9 @@ function statusOf(app, invoice) {
     case 'cancelled':
       return { label: `storniert${small}`, cls: 'cancel' }
     case 'cancellation':
-      return { label: `Storno zu ${original?.number ?? ''}`, cls: 'open' }
+      return { label: `Storno zu ${original?.number ?? ''}`, cls: 'cancellation' }
     default:
-      return { label: `erstellt, fällig am ${formatDate(dueDate(invoice))}${small}`, cls: 'open' }
+      return { label: `erstellt, fällig am ${formatDate(dueDate(invoice))}${small}`, cls: 'issued' }
   }
 }
 

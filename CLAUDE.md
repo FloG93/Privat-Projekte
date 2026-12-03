@@ -102,6 +102,16 @@ Umsetzungsplan daneben unter `plans/`. Fachlogik (`js/calc.js`, `grid.js`,
 - Neue Icons: unverändert aus `lucide-static` nach `vendor/lucide/icons/`,
   Namen in `ICONS` (`js/ui/dom.js`) und `ASSETS` ergänzen.
 
+## Rechnung V2 (`rechnung-v2/`)
+
+Entwurf und Prototypen des neuen Designs (Baustelle/Büro, hell/dunkel); **keine
+`index.html`**, also nicht veröffentlicht. `tokens/tokens.json` ist die **Quelle
+aller Design-Werte** (`npm run tokens` erzeugt `tokens.css`, `android/tokens.xml`
+und `rechnung/css/tokens.css`). Die Prototypen (`prototype.html`, `buero.html`)
+laufen auf der Ablage der App, aber in der eigenen IndexedDB `rechnung-v2`
+(`js/db.js`) – nie in `rechnung`. `rechnung/` darf nichts aus `rechnung-v2/`
+importieren. Übernahme und Prüfliste: `rechnung-v2/ZUSAMMENFUEHREN.md`.
+
 ## Rechnung (`rechnung/`)
 
 Entwurf: `docs/superpowers/specs/2026-11-29-rechnung-fuehrungsmodus-design.md`,
@@ -134,5 +144,9 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
 - Service Worker: Präfix `pp-rechnung-`. **Bei jeder Dateiänderung die
   `CACHE`-Version in `rechnung/sw.js` hochzählen** und neue Dateien in
   `ASSETS` eintragen (`tests/sw.test.mjs` prüft das, auch Schriften).
+- **Design-Tokens** (Baustelle/Büro × hell/dunkel) stehen in `rechnung-v2/tokens/tokens.json`;
+  `npm run tokens` erzeugt daraus `rechnung/css/tokens.css` (nie von Hand ändern, ein
+  Test prüft es). Sie liegen auf `<body data-rt=…>` (gesetzt in `main.js`), `css/v2.css`
+  bildet sie auf die Namen aus `shared/css/ui.css` ab und kommt als letzte CSS-Datei.
 - PDF-Schrift Noto Sans unter `vendor/fonts/` (OFL); Layout-Änderungen immer
   als PDF ansehen (Umlaute, „ı“, €, Seitenumbruch), kein Test ersetzt das.

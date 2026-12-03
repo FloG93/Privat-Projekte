@@ -202,12 +202,12 @@ function finished(tx) {
  * Ablage in IndexedDB. Wirft, wenn der Browser keine IndexedDB erlaubt
  * (privates Fenster, gesperrte Website-Daten) – der Aufrufer weicht dann auf
  * `createMemoryRepo` aus und warnt.
- * @param {{ deviceId: string, now?: () => Date }} opts
+ * @param {{ deviceId: string, now?: () => Date, dbName?: string }} opts `dbName`: eigene Datenbank, z. B. für Vorschauen neben der echten App
  * @returns {Promise<Repo>}
  */
-export async function openIndexedDbRepo({ deviceId, now = () => new Date() }) {
+export async function openIndexedDbRepo({ deviceId, now = () => new Date(), dbName = DB_NAME }) {
   if (typeof indexedDB === 'undefined') throw new Error('IndexedDB ist nicht verfügbar.')
-  const request = indexedDB.open(DB_NAME, DB_VERSION)
+  const request = indexedDB.open(dbName, DB_VERSION)
   request.onupgradeneeded = () => {
     const db = request.result
     for (const name of STORES) {

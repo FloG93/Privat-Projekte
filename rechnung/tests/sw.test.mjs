@@ -27,7 +27,7 @@ describe('Service Worker', () => {
   it('jede Skript-, Stil-, Bild- und Schriftdatei der App steht in ASSETS', async () => {
     const assets = new Set(readAssets())
     const files = await readdir(root, { recursive: true })
-    const needed = files.filter((f) => /\.(js|css|svg|png|ttf)$/.test(f) && !f.startsWith('tests') && f !== 'sw.js')
+    const needed = files.filter((f) => /\.(js|css|svg|png|ttf|woff2)$/.test(f) && !f.startsWith('tests') && f !== 'sw.js')
     assert.ok(needed.length > 30, 'zu wenige App-Dateien gefunden')
     for (const file of needed) assert.ok(assets.has(`./${file}`), `${file} fehlt in ASSETS (sw.js)`)
     for (const base of ['./', './index.html', './manifest.webmanifest']) assert.ok(assets.has(base), `${base} fehlt in ASSETS`)
