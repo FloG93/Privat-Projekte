@@ -125,3 +125,45 @@ body[data-rt] textarea {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+
+/* Hinweis nach dem Speichern: steht im Fluss unter der Kopfzeile und schiebt
+ * den Inhalt nach unten, statt Knöpfe zu verdecken. 8 s Balken wie der
+ * Rückgängig-Zeitraum (UNDO_MS). */
+.toast {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  max-width: none;
+  overflow: hidden;
+  margin-top: 0.75rem;
+  padding: 10px 10px 14px 14px;
+  border: var(--bw) solid var(--accent);
+  border-radius: var(--r-tile);
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: none;
+  font-weight: 600;
+}
+.toast::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 4px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: toast-run 8s linear forwards;
+}
+@keyframes toast-run {
+  to {
+    transform: scaleX(0);
+  }
+}
+.toast-undo {
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: none;
+  border-radius: var(--r-ctrl);
+  background: var(--accent);
+  color: var(--accent-ink);
+}

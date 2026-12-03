@@ -20,6 +20,21 @@ sonst veröffentlichen). Ansehen: `npm start`, dann
 | `fonts/` | Space Grotesk und Hanken Grotesk (OFL), WOFF2 inkl. latin-ext („ı“) |
 | `designsystem.html` | Showcase: Designsystem + Varianten 1a–1h, hell und dunkel |
 
+## Übernahme in `rechnung/` (läuft in Stufen)
+
+- **Stufe 1 (fertig):** Tokens (`css/tokens.css`, erzeugt), Schriften (WOFF2, lokal),
+  `css/v2.css` als Brücke zu den vorhandenen Klassen, Rechnungs-PDF
+  (`rechnung/js/pdf.js` ist jetzt der V2-Look; bereits archivierte PDFs bleiben
+  unverändert), App-Icon, Favicon, Manifest, Service Worker (`CACHE` v7).
+- **Stufe 2 (fertig):** Leiste unten (Baustelle | Büro | Stammdaten) auf dem Handy,
+  Zurück als Pille mit Wort, schlanke Kopfzeile; ab 900 px bleibt die Leiste oben.
+- **Stufe 3 (teilweise):** Rückgängig-Hinweis steht im Fluss oben und verdeckt
+  nichts. „Hat jemand geholfen?“ war in der App schon Teil von „Menge“.
+- **Offen:** Kacheln und Kartenformen der Bildschirme (01 als 1b, Prüfen als 1g),
+  Büro-Seitenleiste auf dem Desktop, Hell/Dunkel ins Stammdaten-Blatt, Bedienung
+  mit Handschuh prüfen. Die App rechnet und speichert unverändert; die
+  Fachlogik und die Tests von `rechnung/` sind nicht angefasst.
+
 ## Gemeinsamer Datenbestand
 
 Baustelle (`prototype.html`) und Büro (`buero.html`) arbeiten auf **derselben

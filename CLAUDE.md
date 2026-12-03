@@ -134,5 +134,9 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
 - Service Worker: Präfix `pp-rechnung-`. **Bei jeder Dateiänderung die
   `CACHE`-Version in `rechnung/sw.js` hochzählen** und neue Dateien in
   `ASSETS` eintragen (`tests/sw.test.mjs` prüft das, auch Schriften).
+- **Design-Tokens** (Baustelle/Büro × hell/dunkel) stehen in `rechnung-v2/tokens/tokens.json`;
+  `npm run tokens` erzeugt daraus `rechnung/css/tokens.css` (nie von Hand ändern, ein
+  Test prüft es). Sie liegen auf `<body data-rt=…>` (gesetzt in `main.js`), `css/v2.css`
+  bildet sie auf die Namen aus `shared/css/ui.css` ab und kommt als letzte CSS-Datei.
 - PDF-Schrift Noto Sans unter `vendor/fonts/` (OFL); Layout-Änderungen immer
   als PDF ansehen (Umlaute, „ı“, €, Seitenumbruch), kein Test ersetzt das.
