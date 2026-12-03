@@ -35,11 +35,14 @@ sonst veröffentlichen). Ansehen: `npm start`, dann
   zuerst, Abhakliste mit Warnpunkt bei Lücken, § 35a nur bei Privatkunden).
   Rückgängig-Hinweis im Fluss oben, Hell/Dunkel im Stammdaten-Blatt,
   Büro am Desktop mit Seitenleiste.
-- **Offen:** Bedienung mit Handschuh und in praller Sonne am echten Gerät prüfen;
-  Büro-Bildschirme (Rechnungsliste, Statistik, Formulare) übernehmen die neuen
-  Farben und Schriften, sind aber noch nicht auf die Karten- und Tabellenformen
-  aus `buero.html` umgestellt. Fachlogik und Tests von `rechnung/` sind nicht
-  angefasst (nur `openIndexedDbRepo` bekam die Option `dbName`).
+- **Stufe 4 (fertig):** Büro-Bildschirme (Rechnungen, Statistik, Firma, Tätigkeiten,
+  Kunden, Sicherung) in den Formen aus `buero.html`: Status-Marken als Pillen
+  (offen gestrichelt, bezahlt gefüllt, überfällig getönt, Storno durchgestrichen),
+  Kennzahlen-Karten, Diagramm in Smaragd, Felder, Knöpfe und Chips in den Maßen
+  der Tokens, Reiter als Pillen. Alles über `css/v2.css`, keine Logik geändert.
+- **Offen:** Bedienung mit Handschuh und in praller Sonne am echten Gerät prüfen,
+  dann Zusammenführen. Fachlogik und Tests von `rechnung/` sind nicht angefasst
+  (nur `openIndexedDbRepo` bekam die Option `dbName`).
 
 ## Gemeinsamer Datenbestand
 
