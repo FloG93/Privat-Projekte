@@ -37,6 +37,28 @@ her; Stammdaten → „Beispieldaten zurücksetzen“ setzt alles zurück.
 - Noch ohne PDF (12 zeigt einen Hinweis), ohne Büro 13–18 und ohne Datenablage
   in IndexedDB; Kunden ändern/sperren fehlt im Blatt.
 
+## Büro 13–18
+
+`buero.html` (Handy: Leiste unten und Reiter oben; ab 900 px: Seitenleiste).
+Benutzt die **Fachlogik der laufenden App unverändert** (`rechnung/js/`:
+`model`, `calc`, `stats`, `privacy`, `backup`, `crypto`, `format`) – V2 ersetzt
+nur die Oberfläche. Eigene Demodaten in `localStorage` `rechnung-v2.buero`
+(getrennt vom Baustellen-Prototyp).
+
+- 13 Rechnungen: Filter, Jahr, Status-Marken, PDF/Teilen, Zahlung erfassen und
+  zurücknehmen, Stornieren (auch „und neu erstellen“) mit Rückfrage, offene
+  löschen. Erstellte Rechnungen bieten nie „Bearbeiten“.
+- 14 Statistik: Kennzahlen, Umsatz je Monat (nach Rechnungs- oder Zahlungsdatum,
+  mit Tabelle), USt je Quartal, Anteile, Top-Kunden, Tätigkeiten.
+- 15 Firma (IBAN-Prüfung, Besteuerung ab Datum, Schalter) · 16 Tätigkeiten
+  (Art, Steuersatz, § 35a, Helfer-Satz) · 17 Kunden (sperren, Löschen erst nach
+  8 Jahren, Datenauszug).
+- 18 Sicherung: Erinnerung, echte Verschlüsselung (PBKDF2 + AES-GCM), Prüfen und
+  Einspielen, Zwischenstände, Gerätestatus.
+- Logik in `js/buero-logic.js`, getestet.
+- Noch offen: PDF (Schritt 5), Anbindung an die echte IndexedDB-Ablage, Baustellen-
+  und Büro-Prototyp teilen noch keinen Datenbestand.
+
 ## Varianten
 
 01: **1a** 2er-Raster mit Suchfeld ab 8 Kunden · **1b** große Kachel je offener
