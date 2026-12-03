@@ -118,7 +118,7 @@ function companyTab(app) {
   }
   drawPeriods()
 
-  /** @param {'retentionNotice' | 'show35a'} key @param {string} label */
+  /** @param {'retentionNotice' | 'show35a' | 'giroCode'} key @param {string} label */
   const check = (key, label) => {
     const box = el('input', { type: 'checkbox', checked: company[key] })
     box.addEventListener('change', () => { company[key] = box.checked; saver.flush() })
@@ -144,6 +144,7 @@ function companyTab(app) {
       el('h2', {}, 'Hinweise und Texte auf der Rechnung'),
       check('retentionNotice', 'Aufbewahrungshinweis bei Privatkunden (§ 14 Abs. 4 Nr. 9 UStG)'),
       check('show35a', 'Arbeitskosten nach § 35a EStG ausweisen'),
+      check('giroCode', 'GiroCode (QR-Code zum Bezahlen per Banking-App) neben der Bankverbindung'),
       text('intro', 'Satz über der Tabelle', { multiline: true }),
       text('smallBusinessNote', 'Hinweis bei Kleinunternehmer-Rechnungen', { multiline: true }),
       text('closing', 'Schlusssatz', { multiline: true })),

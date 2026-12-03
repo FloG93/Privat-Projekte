@@ -10,6 +10,7 @@
  */
 
 import { formatIban } from './format.js'
+import { qrMatrix } from './girocode.js'
 
 /** @typedef {import('./pdf-model.js').PdfModel} PdfModel */
 /** @typedef {import('./model.js').Company} Company */
@@ -24,6 +25,9 @@ const INFO_LEFT = 118
 const CONTENT_BOTTOM = 262
 const FOOTER_RULE = 276
 const FONT = 'NotoSans'
+// GiroCode: Kantenlänge mit Ruhezone (mm) und Ruhezone in Modulen.
+const QR_SIZE = 26
+const QR_QUIET = 2
 
 // Tabelle: linke Kanten (Text) bzw. rechte Kanten (Zahlen).
 const COL_POS = LEFT
@@ -52,9 +56,10 @@ const HEAD_INK = /** @type {const} */ ([30, 30, 30])
  * @param {Customer} customer Kopie aus der Rechnung
  * @param {JsPdfConstructor} JsPdf
  * @param {PdfFonts} fonts
+ * @param {any} [qrcodeLib] QR-Bibliothek (vendor/qrcode, global `qrcode`); fehlt sie, entfällt nur der GiroCode
  * @returns {JsPdfDoc}
  */
-export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
+export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeLib = /** @type {any} */ (globalThis).qrcode) {
   const doc = new JsPdf({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true })
   doc.addFileToVFS('NotoSans-Regular.ttf', fonts.regular)
   doc.addFont('NotoSans-Regular.ttf', FONT, 'normal')
@@ -185,6 +190,31 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
     if (table) drawTableHeader()
   }
 
+  /**
+   * Zeichnet den QR-Code als Vektorflächen (scharf auch beim Drucken), mit der
+   * vorgeschriebenen Ruhezone ringsum.
+   * @param {boolean[][]} matrix @param {number} x @param {number} top @param {number} size
+   */
+  const drawQr = (matrix, x, top, size) => {
+    const count = matrix.length
+    const cell = size / (count + 2 * QR_QUIET)
+    doc.setFillColor(255, 255, 255)
+    doc.rect(x, top, size, size, 'F')
+    doc.setFillColor(0, 0, 0)
+    matrix.forEach((row, r) => {
+      // Nebeneinanderliegende dunkle Module als ein Rechteck – kleinere Datei.
+      let start = -1
+      for (let c = 0; c <= count; c += 1) {
+        const dark = c < count && row[c]
+        if (dark && start < 0) start = c
+        if (!dark && start >= 0) {
+          doc.rect(x + (start + QR_QUIET) * cell, top + (r + QR_QUIET) * cell, (c - start) * cell, cell, 'F')
+          start = -1
+        }
+      }
+    })
+  }
+
   // Erste Seite ---------------------------------------------------------------
   drawLetterhead()
   drawAddress()
@@ -304,12 +334,24 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
     y += lines.length * LINE + 2.5
     // Die Bankzeilen gehören direkt unter die Zahlungsaufforderung.
     if (note.startsWith('Bitte überweisen') || note.startsWith('Der Rechnungsbetrag')) {
+      const matrix = model.giroCode && typeof qrcodeLib === 'function' ? qrMatrix(model.giroCode, qrcodeLib) : null
+      // Bankzeilen und GiroCode bleiben zusammen auf einer Seite.
+      ensure(Math.max(model.bank.length * 4.8, matrix ? QR_SIZE + 4.5 : 0))
+      const top = y
+      const valueWidth = RIGHT - LEFT - 34 - (matrix ? QR_SIZE + 6 : 0)
       for (const [label, value] of model.bank) {
-        ensure(5)
         font(8.5, 'normal', MUTED)
         doc.text(label, LEFT, y)
-        doc.text(fitLine(value, RIGHT - LEFT - 34, 9.5, 8, label === 'IBAN' ? 'bold' : 'normal'), LEFT + 34, y)
+        doc.text(fitLine(value, valueWidth, 9.5, 8, label === 'IBAN' ? 'bold' : 'normal'), LEFT + 34, y)
         y += 4.8
+      }
+      if (matrix) {
+        const x = RIGHT - QR_SIZE
+        const qrTop = top - 3.2
+        drawQr(matrix, x, qrTop, QR_SIZE)
+        font(6.5, 'normal', MUTED)
+        doc.text('Mit der Banking-App scannen', RIGHT, qrTop + QR_SIZE + 2.2, { align: 'right' })
+        y = Math.max(y, qrTop + QR_SIZE + 4.5)
       }
       y += 2
     }

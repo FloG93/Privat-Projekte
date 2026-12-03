@@ -157,7 +157,7 @@ export function daysText(days) {
  * IBAN ohne Leerzeichen, in Großbuchstaben.
  * @param {string} iban
  */
-function compactIban(iban) {
+export function compactIban(iban) {
   return iban.replace(/\s+/g, '').toUpperCase()
 }
 

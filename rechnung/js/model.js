@@ -40,6 +40,7 @@ import { needsSplit, taxModeAt } from './taxmode.js'
  * @property {boolean} retentionNotice Aufbewahrungshinweis bei Privatkunden
  * @property {boolean} show35a Arbeitskosten nach § 35a EStG ausweisen
  * @property {number} helperRateCents Helfer-Stundensatz netto
+ * @property {boolean} giroCode GiroCode (QR-Code zum Bezahlen) auf Rechnungen
  */
 
 /**
@@ -130,6 +131,7 @@ export const DEFAULT_COMPANY = Object.freeze({
   retentionNotice: true,
   show35a: true,
   helperRateCents: 0,
+  giroCode: true,
 })
 
 /** @returns {string} zufällige Kennung */
