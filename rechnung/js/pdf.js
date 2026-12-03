@@ -1,11 +1,12 @@
 /**
- * Zeichnet das Rechnungs-PDF (A4, angelehnt an DIN 5008) aus einem
- * `PdfModel` (siehe `pdf-model.js`): Briefkopf, Anschriftfeld für den
- * Fensterumschlag, Infoblock, Positionstabelle in Gruppen, Summen je
- * Steuersatz, Hinweise, Bankverbindung, Fußzeile auf jeder Seite.
+ * Rechnungs-PDF im neuen Look (V2): gleiche Pflichtangaben, gleicher
+ * `PdfModel` (`rechnung/js/pdf-model.js`) und gleiche DIN-5008-Maße wie das PDF
+ * der laufenden App, aber mit Smaragd als Hausfarbe: Kopfband, getönte
+ * Tabellenkopfzeile, Gesamtbetrag als Farbfläche, § 35a-Kasten mit Farbbalken.
  *
- * Schrift: Noto Sans (eingebettet), damit auch „Yılmaz“ oder „Łukasz“ richtig
- * erscheinen. jsPDF wird übergeben, nicht importiert.
+ * Schrift: Noto Sans (eingebettet, OFL), damit „ı“ und „€“ sicher stimmen.
+ * Hanken Grotesk liegt nur als variable WOFF2 vor; jsPDF braucht statische TTF.
+ * jsPDF wird übergeben, nicht importiert.
  */
 
 import { formatIban } from './format.js'
@@ -38,7 +39,12 @@ const LINE = 4.3
 const INK = 30
 const MUTED = 105
 const RULE = 205
-const ACCENT = /** @type {const} */ ([13, 148, 136])
+const ACCENT = /** @type {const} */ ([14, 122, 82]) // Smaragd #0E7A52
+const ACCENT_SOFT = /** @type {const} */ ([220, 241, 231]) // #DCF1E7
+const ACCENT_INK = /** @type {const} */ ([10, 74, 51]) // #0A4A33
+const GRAY_FILL = /** @type {const} */ ([238, 238, 234])
+const STORNO_INK = /** @type {const} */ ([90, 96, 107])
+const HEAD_INK = /** @type {const} */ ([30, 30, 30])
 
 /**
  * @param {PdfModel} model
@@ -97,11 +103,18 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
     return kept
   }
 
+  /** @typedef {readonly [number, number, number]} Rgb */
+  const setFill = (/** @type {Rgb} */ c) => doc.setFillColor(c[0], c[1], c[2])
+  const setInk = (/** @type {Rgb} */ c) => doc.setTextColor(c[0], c[1], c[2])
+  const setLine = (/** @type {Rgb} */ c) => doc.setDrawColor(c[0], c[1], c[2])
+
   let y = 0
 
   const drawLetterhead = () => {
-    doc.setFillColor(...ACCENT)
-    doc.rect(LEFT, 14, 14, 1.1, 'F')
+    setFill((model.isCancellation ? GRAY_FILL : ACCENT))
+    doc.rect(0, 0, 210, 5, 'F')
+    setFill((model.isCancellation ? STORNO_INK : ACCENT))
+    doc.rect(LEFT, 20.6, 3.2, 3.2, 'F')
     const contact = [company.street, `${company.zip} ${company.city}`.trim(), company.phone ? `Tel. ${company.phone}` : '', company.email].filter((l) => l.trim() !== '')
     let contactWidth = 0
     contact.forEach((line, index) => {
@@ -111,7 +124,7 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
     })
     const nameWidth = RIGHT - LEFT - contactWidth - 8
     const single = fitLine(company.name, nameWidth, 15, 12, 'bold')
-    if (single === company.name) doc.text(single, LEFT, 24)
+    if (single === company.name) doc.text(single, LEFT + 6, 24)
     else {
       font(12, 'bold')
       doc.text(wrap(company.name, nameWidth, 2), LEFT, 21.5)
@@ -143,7 +156,10 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
   }
 
   const drawTableHeader = () => {
-    font(8, 'bold', MUTED)
+    setFill((model.isCancellation ? GRAY_FILL : ACCENT_SOFT))
+    doc.rect(LEFT - 2, y - 4.2, RIGHT - LEFT + 4, 6.6, 'F')
+    font(8, 'bold', model.isCancellation ? INK : 0)
+    setInk((model.isCancellation ? HEAD_INK : ACCENT_INK))
     doc.text('Pos.', COL_POS, y)
     doc.text('Datum', COL_DATE, y)
     doc.text('Beschreibung', COL_TEXT, y)
@@ -151,10 +167,7 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
     doc.text('Einzelpreis', COL_PRICE, y, { align: 'right' })
     doc.text('USt', COL_VAT, y, { align: 'right' })
     doc.text('Netto', COL_NET, y, { align: 'right' })
-    doc.setDrawColor(MUTED)
-    doc.setLineWidth(0.3)
-    doc.line(LEFT, y + 1.8, RIGHT, y + 1.8)
-    y += 6.5
+    y += 7
   }
 
   const newPage = () => {
@@ -179,7 +192,9 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
   font(14, 'bold', model.isCancellation ? 60 : INK)
   const titleLines = wrap(model.title, RIGHT - LEFT, 2)
   doc.text(titleLines, LEFT, 94)
-  y = 94 + titleLines.length * 6 + 2
+  setFill((model.isCancellation ? STORNO_INK : ACCENT))
+  doc.rect(LEFT, 94 + titleLines.length * 6 - 3.4, 14, 0.9, 'F')
+  y = 94 + titleLines.length * 6 + 3
   if (company.intro.trim() !== '' && !model.isCancellation) {
     font(10)
     const intro = doc.splitTextToSize(company.intro, RIGHT - LEFT)
@@ -192,8 +207,10 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
   for (const group of model.groups) {
     if (group.title !== '') {
       ensure(12, true)
+      setFill(ACCENT)
+      doc.rect(LEFT, y - 2.6, 1.2, 3.2, 'F')
       font(9, 'bold')
-      doc.text(group.title, LEFT, y)
+      doc.text(group.title, LEFT + 3, y)
       y += 5
     }
     for (const row of group.rows) {
@@ -246,22 +263,35 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
   doc.setLineWidth(0.4)
   doc.line(110, y - 3.4, RIGHT, y - 3.4)
   model.totals.forEach(([label, value, bold]) => {
-    font(bold ? 11 : 9.5, bold ? 'bold' : 'normal')
-    doc.text(label, 110, y + (bold ? 1 : 0))
-    doc.text(value, RIGHT, y + (bold ? 1 : 0), { align: 'right' })
-    y += bold ? 8 : 5
+    if (bold) {
+      y += 1
+      setFill((model.isCancellation ? GRAY_FILL : ACCENT))
+      doc.rect(110, y - 5, RIGHT - 110, 9, 'F')
+      font(11, 'bold', model.isCancellation ? INK : 255)
+      doc.text(label, 113, y + 1)
+      doc.text(value, RIGHT - 3, y + 1, { align: 'right' })
+      y += 9
+    } else {
+      font(9.5)
+      doc.text(label, 110, y)
+      doc.text(value, RIGHT, y, { align: 'right' })
+      y += 5
+    }
   })
 
   // Hinweise im Kasten (§ 35a) ------------------------------------------------
   for (const box of model.boxes) {
     font(9)
-    const lines = doc.splitTextToSize(box, RIGHT - LEFT - 6)
+    const lines = doc.splitTextToSize(box, RIGHT - LEFT - 8)
     const height = lines.length * LINE + 4
     ensure(height + 3)
-    doc.setDrawColor(RULE)
-    doc.setLineWidth(0.3)
-    doc.rect(LEFT, y - 3.5, RIGHT - LEFT, height, 'S')
-    doc.text(lines, LEFT + 3, y + 0.5)
+    setFill(model.isCancellation ? GRAY_FILL : ACCENT_SOFT)
+    doc.rect(LEFT, y - 3.5, RIGHT - LEFT, height, 'F')
+    setFill(model.isCancellation ? STORNO_INK : ACCENT)
+    doc.rect(LEFT, y - 3.5, 1.4, height, 'F')
+    font(9)
+    setInk(model.isCancellation ? HEAD_INK : ACCENT_INK)
+    doc.text(lines, LEFT + 5, y + 0.5)
     y += height + 3
   }
 
@@ -289,8 +319,8 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts) {
   const pages = doc.getNumberOfPages()
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page)
-    doc.setDrawColor(RULE)
-    doc.setLineWidth(0.2)
+    setLine(model.isCancellation ? STORNO_INK : ACCENT)
+    doc.setLineWidth(0.3)
     doc.line(LEFT, FOOTER_RULE, RIGHT, FOOTER_RULE)
     const columns = [
       [company.name, company.street, `${company.zip} ${company.city}`.trim()],

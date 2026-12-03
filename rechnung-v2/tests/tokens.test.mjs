@@ -22,6 +22,7 @@ describe('Design-Tokens', () => {
   it('tokens.css und android/tokens.xml sind aktuell (node tools/build-tokens.mjs)', async () => {
     assert.equal(await read('tokens/tokens.css'), toCss(tokens))
     assert.equal(await read('android/tokens.xml'), toAndroid(tokens))
+    assert.equal(await read('../rechnung/css/tokens.css'), toCss(tokens), 'rechnung/css/tokens.css')
   })
   it('Baustelle: Text auf Grund und auf Kacheln erreicht AAA (7:1)', () => {
     for (const rt of ['bs-hell', 'bs-dunkel']) {

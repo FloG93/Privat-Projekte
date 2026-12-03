@@ -1,0 +1,32 @@
+/*
+ * Rechnung V2 – Brücke zwischen den Design-Tokens (css/tokens.css) und den
+ * Klassen der App. Die Tokens stehen auf <body data-rt="bs-hell" …> und
+ * überschreiben die Vorgaben aus shared/css/ui.css; hier werden die Namen der
+ * gemeinsamen Datei auf die neuen Tokens abgebildet. Reihenfolge im <head>:
+ * ui.css, fonts.css, tokens.css, v2.css, app.css, baustelle.css.
+ */
+
+body[data-rt] {
+  --card: var(--surface);
+  --chip: var(--tile);
+  --text-muted: var(--text-3);
+  --text-faint: var(--text-3);
+  --link: var(--accent);
+  --radius: var(--r-ctrl);
+  --ok: var(--accent);
+  --warn: var(--warn-ink);
+  --bad: var(--danger);
+  font-family: var(--font-ui);
+}
+
+body[data-rt] h1,
+body[data-rt] h2 {
+  font-family: var(--font-num);
+}
+
+body[data-rt] button,
+body[data-rt] input,
+body[data-rt] select,
+body[data-rt] textarea {
+  font-family: inherit;
+}

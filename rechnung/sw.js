@@ -7,7 +7,7 @@
 // Worker ein eigenes Präfix, beantwortet nur seine eigenen Dateien (SHELL) und
 // löscht beim Aktivieren nur eigene Altstände.
 const CACHE_PREFIX = 'pp-rechnung-';
-const CACHE = CACHE_PREFIX + 'v4';
+const CACHE = CACHE_PREFIX + 'v5';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,11 @@ const ASSETS = [
   './favicon.svg',
   './css/app.css',
   './css/baustelle.css',
+  './css/fonts.css',
+  './css/tokens.css',
+  './css/v2.css',
+  './icons/apple-touch-icon.png',
+  './icons/favicon-32.png',
   './icons/icon-192-maskable.png',
   './icons/icon-192.png',
   './icons/icon-512-maskable.png',
@@ -45,8 +50,12 @@ const ASSETS = [
   './js/ui/router.js',
   './js/ui/share.js',
   './js/ui/views.js',
+  './vendor/fonts/hanken-grotesk-latin-ext-wght-normal.woff2',
+  './vendor/fonts/hanken-grotesk-latin-wght-normal.woff2',
   './vendor/fonts/NotoSans-Bold.ttf',
   './vendor/fonts/NotoSans-Regular.ttf',
+  './vendor/fonts/space-grotesk-latin-ext-wght-normal.woff2',
+  './vendor/fonts/space-grotesk-latin-wght-normal.woff2',
   './vendor/jspdf/jspdf.umd.min.js',
   './js/ui/baustelle/common.js',
   './js/ui/baustelle/finish.js',

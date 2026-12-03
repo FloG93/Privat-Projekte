@@ -5,7 +5,7 @@
  * Router starten. Zwei Bereiche: Baustelle (Führungsmodus) und Büro.
  */
 
-import { wireThemeToggle } from '../../shared/js/theme.js'
+import { currentTheme, wireThemeToggle } from '../../shared/js/theme.js'
 import { reminderState, shouldSnapshot, takeSnapshot } from './backup.js'
 import { todayISO } from './format.js'
 import { newId } from './model.js'
@@ -77,12 +77,23 @@ function readLegacy(key) {
   }
 }
 
+/**
+ * Wählt die Design-Tokens: Baustelle oder Büro × hell oder dunkel (`css/tokens.css`).
+ * Auf <body>, nicht auf <html>: So überschreiben sie die Vorgaben aus
+ * `shared/css/ui.css` ohne Streit um die Spezifität.
+ * @param {string} area
+ */
+function applyTokens(area) {
+  document.body.dataset['rt'] = `${area === 'buero' ? 'bu' : 'bs'}-${currentTheme() === 'dark' ? 'dunkel' : 'hell'}`
+}
+
 let renderToken = 0
 /** @param {AppState} app */
 async function render(app) {
   const token = ++renderToken
   const route = parseRoute(location.hash)
   document.documentElement.dataset['area'] = route.area
+  applyTokens(route.area)
   document.documentElement.dataset['backupDue'] = String(reminderState(app.data.app?.lastBackupAt ?? null, todayISO()) !== 'ok')
   nav.replaceChildren(
     el('a', { href: '#/baustelle', ...(route.area === 'baustelle' ? { 'aria-current': 'page' } : {}) }, 'Baustelle'),
@@ -216,6 +227,10 @@ async function start() {
     window.scrollTo(0, 0)
   })
   wireThemeToggle(document.querySelector('#theme'))
+  // Hell/Dunkel kann per Knopf oder per Systemeinstellung wechseln.
+  const retheme = () => applyTokens(document.documentElement.dataset['area'] ?? 'baustelle')
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme)
   await render(app)
   if (!app.data.app?.askedTaxMode && app.data.company.taxPeriods.every((p) => p.mode === 'small')) askTaxMode(app)
 }

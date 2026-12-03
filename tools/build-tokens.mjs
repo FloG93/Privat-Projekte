@@ -15,6 +15,7 @@ const tokens = JSON.parse(await readFile(json, 'utf8'))
 const files = [
   ['tokens/tokens.css', toCss(tokens)],
   ['android/tokens.xml', toAndroid(tokens)],
+  ['../rechnung/css/tokens.css', toCss(tokens)],
 ]
 let stale = false
 for (const [name, text] of files) {
