@@ -11,7 +11,7 @@ import { todayISO } from './format.js'
 import { newId } from './model.js'
 import { ImmutableError, NumberTakenError, createMemoryRepo, openIndexedDbRepo } from './repo.js'
 import { createAppState } from './ui/app-state.js'
-import { el, openSheet, toast } from './ui/dom.js'
+import { el, haptic, openSheet, toast } from './ui/dom.js'
 import { importLegacy } from './ui/import-legacy.js'
 import { showInstallHint, updateOfflineStatus } from './ui/install-hint.js'
 import { bottomNav } from './ui/bottom-nav.js'
@@ -148,7 +148,15 @@ async function start() {
   /** @type {import('./repo.js').Repo} */
   let repo
   try {
-    repo = await openIndexedDbRepo({ deviceId: id })
+    repo = await openIndexedDbRepo({
+      deviceId: id,
+      // Ein neuerer Tab will die Datenbank aktualisieren: hier freigeben und neu laden lassen.
+      onOutdated: () => {
+        addBanner('Die App wurde in einem anderen Tab aktualisiert. Bitte diese Seite neu laden, sonst werden Eingaben hier nicht gespeichert.')
+        toast('Neue Version der App ist da.', { label: 'Neu laden', run: () => location.reload() }, 600_000)
+      },
+      onBlocked: () => addBanner('Die App ist noch in einem anderen Tab oder Fenster mit einer älteren Version offen. Bitte dort schließen – danach startet sie hier von selbst.', 'info'),
+    })
   } catch {
     persistent = false
     repo = createMemoryRepo({ deviceId: id })
@@ -177,7 +185,7 @@ async function start() {
     repo,
     persistent,
     redraw: () => void render(app),
-    notify: (text, undo) => toast(text, undo ? { label: 'Rückgängig', run: () => void undo() } : undefined),
+    notify: (text, undo) => toast(text, undo ? { label: 'Rückgängig', run: () => { haptic(app); void undo() } } : undefined),
     onError: (error) => {
       // Fachliche Abweisungen zeigen die Aufrufer selbst.
       if (error instanceof ImmutableError || error instanceof NumberTakenError) return

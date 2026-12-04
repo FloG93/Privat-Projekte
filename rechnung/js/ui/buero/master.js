@@ -46,10 +46,10 @@ function debounce(run, ms = 400) {
  * @param {string} value
  * @param {(text: string) => void} write
  * @param {{ schedule: () => void, flush: () => void }} saver
- * @param {{ mode?: string, hint?: string, multiline?: boolean, describedBy?: string }} [opts]
+ * @param {{ mode?: string, hint?: string, multiline?: boolean, describedBy?: string, rows?: number }} [opts]
  */
 function textField(label, value, write, saver, opts = {}) {
-  const input = opts.multiline ? el('textarea', { rows: 2 }) : el('input', { type: 'text', inputmode: opts.mode ?? false, autocomplete: 'off' })
+  const input = opts.multiline ? el('textarea', { rows: opts.rows ?? 2 }) : el('input', { type: 'text', inputmode: opts.mode ?? false, autocomplete: 'off' })
   input.value = value
   input.addEventListener('input', () => {
     write(input.value)
@@ -64,7 +64,7 @@ function companyTab(app) {
   /** @type {Company & { id: string }} */
   const company = { ...structuredClone(app.data.company), id: 'company' }
   const saver = debounce(() => app.save([{ store: 'settings', op: 'put', record: company }], { redraw: false }))
-  /** @param {keyof Company} key @param {string} label @param {{ mode?: string, hint?: string, multiline?: boolean }} [opts] */
+  /** @param {keyof Company} key @param {string} label @param {{ mode?: string, hint?: string, multiline?: boolean, rows?: number }} [opts] */
   const text = (key, label, opts) => textField(label, String(company[key] ?? ''), (v) => { /** @type {any} */ (company)[key] = v }, saver, opts)
   /** @param {keyof Company} key @param {string} label @param {(t: string) => number | null} parse @param {string} [hint] */
   const number = (key, label, parse, hint) => {
@@ -148,6 +148,11 @@ function companyTab(app) {
       text('intro', 'Satz über der Tabelle', { multiline: true }),
       text('smallBusinessNote', 'Hinweis bei Kleinunternehmer-Rechnungen', { multiline: true }),
       text('closing', 'Schlusssatz', { multiline: true })),
+    el('div', { class: 'card' },
+      el('h2', {}, 'Texte beim Teilen'),
+      el('p', { class: 'muted' }, 'Geht beim Teilen mit dem PDF mit und liegt zusätzlich in der Zwischenablage. Platzhalter: {kunde} {nummer} {datum} {betrag} {offen} {faellig} {tage} {firma}'),
+      text('shareText', 'Begleittext zur Rechnung', { multiline: true, rows: 6 }),
+      text('reminderText', 'Text der Zahlungserinnerung (bei überfälligen Rechnungen)', { multiline: true, rows: 9 })),
   ]
 }
 

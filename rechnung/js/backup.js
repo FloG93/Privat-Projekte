@@ -12,14 +12,14 @@ import { base64ToBytes, decryptJson, sha256Hex } from './crypto.js'
 /** @typedef {import('./repo.js').Repo} Repo */
 /** @typedef {import('./repo.js').StoreName} StoreName */
 /** @typedef {import('./repo.js').Change} Change */
-/** @typedef {'settings' | 'customers' | 'catalog' | 'invoices' | 'payments' | 'pdfs' | 'log'} ExportStore */
+/** @typedef {'settings' | 'customers' | 'catalog' | 'invoices' | 'payments' | 'reminders' | 'pdfs' | 'log'} ExportStore */
 /** @typedef {{ format: 'rechnung-daten', version: 1, exportedAt: string, stores: Partial<Record<ExportStore, any[]>> }} Payload */
 /** @typedef {{ id: string, invoiceId: string, sha256: string, data: string }} PdfRecord PDF als Base64 mit SHA-256 */
 
 /** @type {ExportStore[]} */
-const EXPORT_STORES = ['settings', 'customers', 'catalog', 'invoices', 'payments', 'pdfs', 'log']
+const EXPORT_STORES = ['settings', 'customers', 'catalog', 'invoices', 'payments', 'reminders', 'pdfs', 'log']
 /** Was ein Zwischenstand enthält: alles, was man versehentlich ändern kann. */
-const SNAPSHOT_STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'payments'])
+const SNAPSHOT_STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'payments', 'reminders'])
 const KEEP_SNAPSHOTS = 30
 const NOT_A_BACKUP = 'Das ist keine Sicherung dieser App.'
 
@@ -114,7 +114,7 @@ export async function restoreAll(repo, payload) {
   await takeSnapshot(repo, 'vor dem Einspielen')
   const snapshots = await repo.all('snapshots')
   const keptIds = new Set(kept.map((i) => i.id))
-  /** @param {'pdfs' | 'payments'} name @param {(record: any) => boolean} belongs */
+  /** @param {'pdfs' | 'payments' | 'reminders'} name @param {(record: any) => boolean} belongs */
   const keep = async (name, belongs) => {
     /** @type {any[]} */
     const restored = payload.stores[name] ?? []
@@ -126,6 +126,8 @@ export async function restoreAll(repo, payload) {
     invoices: [...incoming, ...kept],
     pdfs: await keep('pdfs', (p) => keptIds.has(p.invoiceId)),
     payments: await keep('payments', (p) => keptIds.has(p.invoiceId)),
+    // Ältere Sicherungen kennen keine Erinnerungen: dann die vorhandenen behalten.
+    reminders: payload.stores.reminders === undefined ? await repo.all('reminders') : await keep('reminders', (r) => keptIds.has(r.invoiceId)),
     snapshots,
   })
   return { keptIssued: kept.map((i) => String(i.number)) }
@@ -217,8 +219,10 @@ export async function restoreSnapshot(repo, snapshotId) {
   /** @type {string[]} */
   const keptIssued = []
   for (const name of SNAPSHOT_STORES) {
+    // Bereiche, die es beim Zwischenstand noch nicht gab, bleiben, wie sie sind.
+    if (snapshot.stores[name] === undefined) continue
     /** @type {any[]} */
-    const before = snapshot.stores[name] ?? []
+    const before = snapshot.stores[name]
     const current = await repo.all(name)
     const currentById = new Map(current.map((r) => [r.id, r]))
     const beforeIds = new Set(before.map((r) => r.id))

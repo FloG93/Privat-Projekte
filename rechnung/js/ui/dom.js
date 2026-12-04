@@ -185,3 +185,17 @@ export function toast(text, undo, ms = 8000) {
 export function compact(...items) {
   return /** @type {(Node | string)[]} */ (items.filter((item) => item !== null && item !== false && item !== undefined))
 }
+
+/**
+ * Kurzes Vibrieren als Bestätigung (nur Android; iPhones können das im Browser
+ * nicht). Nur bei wichtigen Schritten aufrufen, nicht bei jedem Tipp.
+ * @param {{ data: { app: { haptics?: boolean } | null } }} app
+ */
+export function haptic(app) {
+  if (app.data.app?.haptics === false) return
+  try {
+    navigator.vibrate?.(18)
+  } catch {
+    // Kein Vibrieren möglich – kein Grund für einen Fehler.
+  }
+}

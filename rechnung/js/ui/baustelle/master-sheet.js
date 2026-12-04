@@ -7,7 +7,7 @@
 import { formatMoney, moneyInput, parseMoney } from '../../format.js'
 import { defaultsForKind, emptyCustomer, newId } from '../../model.js'
 import { currentTheme, toggleTheme } from '../../../../shared/js/theme.js'
-import { el, openSheet } from '../dom.js'
+import { el, haptic, openSheet } from '../dom.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
 /** @typedef {import('../../model.js').Customer} Customer */
@@ -214,6 +214,13 @@ export function openMasterSheet(app, tab) {
       chips('Darstellung', [['light', 'Hell'], ['dark', 'Dunkel']], currentTheme(), (value) => {
         if (currentTheme() !== value) toggleTheme()
       }).node,
+      // Vibrieren können nur Android-Handys; auf anderen Geräten gar nicht erst anbieten.
+      'vibrate' in navigator
+        ? chips('Vibrieren beim Speichern', [['an', 'An'], ['aus', 'Aus']], app.data.app?.haptics === false ? 'aus' : 'an', (value) => {
+            void app.save([{ store: 'settings', op: 'put', record: { ...app.data.app, id: 'app', haptics: value === 'an' } }], { redraw: false })
+            if (value === 'an') haptic({ data: { app: { haptics: true } } })
+          }).node
+        : '',
       el('p', { class: 'muted' }, 'Nach dem Schließen geht es genau dort weiter, wo du warst.'),
     )
   }

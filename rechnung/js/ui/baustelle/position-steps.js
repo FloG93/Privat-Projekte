@@ -8,7 +8,7 @@ import { lineCents } from '../../calc.js'
 import { addDays, formatHours, formatMoney, moneyInput, parseMoney, todayISO } from '../../format.js'
 import { defaultsForKind, helperPosition, helperRate, newId, positionFromEntry, quantityStep, quickQuantities } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
-import { el } from '../dom.js'
+import { el, haptic } from '../dom.js'
 import { routeHash } from '../router.js'
 import { bar, grossOf } from './common.js'
 import { KIND_LABELS, UNITS } from './master-sheet.js'
@@ -161,6 +161,7 @@ async function savePositions(app, draft, withHelper) {
   const changes = [{ store: 'invoices', op: 'put', record: { ...invoice, positions: [...invoice.positions, ...added] } }]
   if (draft.newEntry) changes.push({ store: 'catalog', op: 'put', record: draft.entry })
   await app.save(changes)
+  haptic(app)
   clearPositionDraft()
   location.hash = hash(draft.invoiceId, 'rechnung')
   app.notify(`Gespeichert: ${draft.entry.text}, ${formatHours(draft.quantity)} ${draft.entry.unit}${withHelper ? ' + Helfer' : ''}`, async () => {

@@ -672,3 +672,8 @@ input[aria-invalid='true'] {
 .b-foot-row .b-btn {
   padding-inline: var(--s3);
 }
+
+/* Büro → Rechnungen: Hinweis „Erinnert am …“ unter dem Status. */
+.reminder-note {
+  font-size: var(--fs-sm);
+}

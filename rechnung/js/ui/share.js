@@ -26,15 +26,23 @@ export function pdfFileName(invoice) {
 }
 
 /**
+ * Teilt eine Datei, optional mit Begleittext. Muss direkt aus dem Tipp heraus
+ * aufgerufen werden (kein `await` davor), sonst lehnen manche Browser ab.
+ *
+ * Der Text geht zusätzlich in die Zwischenablage: WhatsApp und einige
+ * Mail-Apps lassen ihn weg, wenn eine Datei dabei ist – dann einfach einfügen.
  * @param {Blob} blob
  * @param {string} fileName
+ * @param {string} [text] Begleittext
  * @returns {Promise<'shared' | 'downloaded' | 'cancelled'>}
  */
-export async function shareFile(blob, fileName) {
+export async function shareFile(blob, fileName, text) {
   const file = new File([blob], fileName, { type: blob.type })
+  // Beides im selben Tipp anstoßen, bevor irgendetwas abgewartet wird.
+  const copied = text ? copyText(text) : Promise.resolve(false)
   if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: fileName })
+      await navigator.share(text ? { files: [file], title: fileName, text } : { files: [file], title: fileName })
       return 'shared'
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return 'cancelled'
@@ -42,7 +50,21 @@ export async function shareFile(blob, fileName) {
     }
   }
   downloadBlob(blob, fileName)
+  void copied
   return 'downloaded'
+}
+
+/**
+ * Text in die Zwischenablage. Scheitert still (z. B. ohne Berechtigung).
+ * @param {string} text
+ * @returns {Promise<boolean>}
+ */
+export function copyText(text) {
+  try {
+    return navigator.clipboard?.writeText(text).then(() => true, () => false) ?? Promise.resolve(false)
+  } catch {
+    return Promise.resolve(false)
+  }
 }
 
 /**

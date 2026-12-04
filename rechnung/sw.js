@@ -42,6 +42,7 @@ const ASSETS = [
   './js/pdf.js',
   './js/privacy.js',
   './js/repo.js',
+  './js/share-text.js',
   './js/stats.js',
   './js/taxmode.js',
   './js/ui/app-state.js',

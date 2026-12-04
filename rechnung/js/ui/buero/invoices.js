@@ -7,11 +7,12 @@ import { invoiceTotals } from '../../calc.js'
 import { formatDate, formatMoney, isValidDate, moneyInput, parseMoney, todayISO } from '../../format.js'
 import { copyPositions, dueDate, invoiceState, newId, newOpenInvoice, paidCents } from '../../model.js'
 import { modeFor, openSince } from '../baustelle/common.js'
-import { compact, el } from '../dom.js'
+import { compact, el, haptic } from '../dom.js'
 import { cancelAndArchive } from '../issue.js'
 import { routeHash } from '../router.js'
 import { openPdfPreview } from '../pdf-preview.js'
 import { pdfBlob, pdfFileName, shareFile } from '../share.js'
+import { fillTemplate, textValues } from '../../share-text.js'
 import { base64ToBytes } from '../../crypto.js'
 import { officeTabs } from './common.js'
 
@@ -162,16 +163,49 @@ export function renderOfficeInvoices(app) {
       const state = invoiceState(i, invoices, app.data.payments, todayISO())
       const slot = el('div')
       const pdfRecord = async () => (i.pdfId ? app.repo.get('pdfs', i.pdfId) : null)
+      // Teilen muss direkt aus dem Tipp heraus starten (Safari lehnt sonst ab):
+      // das PDF schon beim Berühren des Knopfs laden, beim Tipp liegt es dann bereit.
+      /** @type {{ data: string } | null | undefined} */
+      let ready
+      const prefetch = () => { if (ready === undefined) void pdfRecord().then((r) => { ready = r ?? null }) }
+      /** @param {(record: { data: string }) => void | Promise<void>} use */
+      const withPdf = (use) => {
+        if (ready) return use(ready)
+        return pdfRecord().then((r) => (r ? use(r) : app.notify('Das PDF fehlt im Archiv.')))
+      }
+      const reminders = app.data.reminders.filter((r) => r.invoiceId === i.id).map((r) => r.date).sort()
+      const lastReminder = reminders[reminders.length - 1]
+      const remind = () => withPdf(async (r) => {
+        const text = fillTemplate(app.data.company.reminderText, textValues(i, app.data.payments, todayISO()))
+        const result = await shareFile(pdfBlob(r), pdfFileName(i), text)
+        if (result === 'cancelled') return
+        const reminder = { id: newId(), invoiceId: i.id, date: todayISO() }
+        await app.save([{ store: 'reminders', op: 'put', record: reminder }])
+        haptic(app)
+        app.notify(`Erinnerung zu ${i.number} vermerkt. Der Text liegt auch in der Zwischenablage.`, async () => {
+          await app.save([{ store: 'reminders', op: 'delete', id: reminder.id }])
+        })
+      })
       return el(
         'div',
         { class: 'card invoice' },
         el('div', { class: 'invoice-head' }, el('strong', {}, i.number ?? ''), el('span', { class: 'amount' }, formatMoney(i.totals?.gross ?? 0))),
         el('div', { class: 'muted' }, `${i.customer?.name ?? ''} · ${formatDate(i.date ?? '')}`),
         el('span', { class: `status ${status.cls}` }, status.label),
+        lastReminder ? el('div', { class: 'muted reminder-note' }, reminders.length === 1 ? `Erinnert am ${formatDate(lastReminder)}` : `${reminders.length}× erinnert, zuletzt am ${formatDate(lastReminder)}`) : null,
         el('div', { class: 'invoice-actions' },
           ...compact(
-            el('button', { class: 'btn small', type: 'button', onclick: () => void openPdfPreview({ bytes: async () => { const r = await pdfRecord(); if (!r) throw new Error('Das PDF fehlt im Archiv.'); return base64ToBytes(r.data) }, fileName: pdfFileName(i), title: `Rechnung ${i.number ?? ''}`, actions: true }) }, 'Vorschau'),
-            el('button', { class: 'btn small', type: 'button', onclick: async () => { const r = await pdfRecord(); if (r) await shareFile(pdfBlob(r), pdfFileName(i)) } }, 'Teilen'),
+            el('button', { class: 'btn small', type: 'button', onclick: () => void openPdfPreview({ bytes: async () => { const r = await pdfRecord(); if (!r) throw new Error('Das PDF fehlt im Archiv.'); return base64ToBytes(r.data) }, fileName: pdfFileName(i), title: `Rechnung ${i.number ?? ''}`, actions: true, shareText: fillTemplate(app.data.company.shareText, textValues(i, app.data.payments, todayISO())) }) }, 'Vorschau'),
+            el('button', {
+              class: 'btn small',
+              type: 'button',
+              onpointerdown: prefetch,
+              onclick: () => withPdf(async (r) => {
+                const result = await shareFile(pdfBlob(r), pdfFileName(i), fillTemplate(app.data.company.shareText, textValues(i, app.data.payments, todayISO())))
+                if (result !== 'cancelled') app.notify('Der Begleittext liegt auch in der Zwischenablage – falls er fehlt, einfach einfügen.')
+              }),
+            }, 'Teilen'),
+            state === 'overdue' ? el('button', { class: 'btn small primary', type: 'button', onpointerdown: prefetch, onclick: remind }, lastReminder ? 'Nochmal erinnern' : 'Erinnerung schicken') : null,
             state === 'issued' || state === 'overdue' ? el('button', { class: 'btn small', type: 'button', onclick: () => paymentForm(app, i, slot) }, 'Zahlung erfassen') : null,
             state === 'paid' ? el('button', { class: 'btn small', type: 'button', onclick: () => app.save(app.data.payments.filter((p) => p.invoiceId === i.id).map((p) => ({ store: 'payments', op: 'delete', id: p.id }))) }, 'Zahlung zurücknehmen') : null,
             state !== 'cancelled' && state !== 'cancellation' ? el('button', { class: 'btn small danger', type: 'button', onclick: () => cancelForm(app, i, slot) }, 'Stornieren') : null,

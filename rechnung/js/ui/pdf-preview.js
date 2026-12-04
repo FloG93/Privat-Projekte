@@ -22,6 +22,7 @@ import { openPdf, shareFile } from './share.js'
  * @property {string} [title] Titel oben, Standard Vorschau
  * @property {string} [hint] Hinweis unter der Leiste (z. B. noch nicht erstellt)
  * @property {boolean} [actions] Drucken und Teilen anbieten (erst für fertige Rechnungen)
+ * @property {string} [shareText] Begleittext beim Teilen
  * @property {{ label: string, run: () => void | Promise<void> }} [confirm] großer Knopf unten, schließt die Vorschau und führt `run` aus
  */
 
@@ -157,7 +158,7 @@ export async function openPdfPreview(options) {
   const actions = options.actions
     ? [
         el('button', { class: 'pv-text', type: 'button', disabled: true, onclick: () => window.print() }, 'Drucken'),
-        el('button', { class: 'pv-text primary', type: 'button', disabled: true, onclick: () => { void shareFile(blob(), fileName) } }, 'Teilen'),
+        el('button', { class: 'pv-text primary', type: 'button', disabled: true, onclick: () => { void shareFile(blob(), fileName, options.shareText) } }, 'Teilen'),
       ]
     : []
   needsPdf.push(...actions)

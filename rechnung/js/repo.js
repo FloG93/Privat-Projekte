@@ -15,8 +15,9 @@
  */
 
 export const DB_NAME = 'rechnung'
-export const DB_VERSION = 1
-export const STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'payments', 'pdfs', 'log', 'snapshots'])
+// 2: Speicher „reminders“ (Zahlungserinnerungen). Fehlende Speicher legt das Upgrade an, Daten bleiben.
+export const DB_VERSION = 2
+export const STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'payments', 'reminders', 'pdfs', 'log', 'snapshots'])
 
 /** @typedef {typeof STORES[number]} StoreName */
 /** @typedef {{ id: string } & Record<string, any>} StoredRecord */
@@ -202,12 +203,18 @@ function finished(tx) {
  * Ablage in IndexedDB. Wirft, wenn der Browser keine IndexedDB erlaubt
  * (privates Fenster, gesperrte Website-Daten) – der Aufrufer weicht dann auf
  * `createMemoryRepo` aus und warnt.
- * @param {{ deviceId: string, now?: () => Date, dbName?: string }} opts `dbName`: eigene Datenbank, z. B. für Vorschauen neben der echten App
+ *
+ * Neue Version der Datenbank (anderer Tab mit neuerer App): Dieser Tab gibt die
+ * Datenbank frei und meldet `onOutdated` – sonst hinge das Update im anderen
+ * Tab. Hält umgekehrt ein alter Tab das Update auf, meldet `onBlocked`; das
+ * Öffnen geht weiter, sobald der alte Tab zu ist.
+ * @param {{ deviceId: string, now?: () => Date, dbName?: string, onOutdated?: () => void, onBlocked?: () => void }} opts `dbName`: eigene Datenbank, z. B. für Vorschauen neben der echten App
  * @returns {Promise<Repo>}
  */
-export async function openIndexedDbRepo({ deviceId, now = () => new Date(), dbName = DB_NAME }) {
+export async function openIndexedDbRepo({ deviceId, now = () => new Date(), dbName = DB_NAME, onOutdated, onBlocked }) {
   if (typeof indexedDB === 'undefined') throw new Error('IndexedDB ist nicht verfügbar.')
   const request = indexedDB.open(dbName, DB_VERSION)
+  request.onblocked = () => onBlocked?.()
   request.onupgradeneeded = () => {
     const db = request.result
     for (const name of STORES) {
@@ -216,6 +223,10 @@ export async function openIndexedDbRepo({ deviceId, now = () => new Date(), dbNa
   }
   /** @type {IDBDatabase} */
   const db = await done(request)
+  db.onversionchange = () => {
+    db.close()
+    onOutdated?.()
+  }
 
   return {
     async get(name, id) {

@@ -41,6 +41,8 @@ import { needsSplit, taxModeAt } from './taxmode.js'
  * @property {boolean} show35a Arbeitskosten nach § 35a EStG ausweisen
  * @property {number} helperRateCents Helfer-Stundensatz netto
  * @property {boolean} giroCode GiroCode (QR-Code zum Bezahlen) auf Rechnungen
+ * @property {string} shareText Begleittext beim Teilen einer Rechnung (Platzhalter siehe share-text.js)
+ * @property {string} reminderText Text der Zahlungserinnerung
  */
 
 /**
@@ -107,6 +109,7 @@ import { needsSplit, taxModeAt } from './taxmode.js'
  */
 
 /** @typedef {{ id: string, invoiceId: string, date: string, cents: number }} Payment */
+/** @typedef {{ id: string, invoiceId: string, date: string }} Reminder Zahlungserinnerung, verschickt am `date` */
 
 /** @typedef {{ company: Company, customer: Customer | undefined, invoices: readonly Invoice[], issueDate: string, now?: Date }} IssueContext */
 
@@ -132,6 +135,8 @@ export const DEFAULT_COMPANY = Object.freeze({
   show35a: true,
   helperRateCents: 0,
   giroCode: true,
+  shareText: 'Guten Tag,\n\nanbei erhalten Sie die Rechnung {nummer} über {betrag}, zahlbar bis {faellig}.\n\nViele Grüße\n{firma}',
+  reminderText: 'Guten Tag,\n\nsicher ist es Ihnen im Alltag entgangen: Die Rechnung {nummer} vom {datum} war am {faellig} fällig. Offen sind noch {offen}. Bitte überweisen Sie den Betrag in den nächsten Tagen, die Rechnung hängt noch einmal an.\n\nFalls sich Ihre Zahlung mit dieser Nachricht überschnitten hat, betrachten Sie sie bitte als gegenstandslos.\n\nViele Grüße\n{firma}',
 })
 
 /** @returns {string} zufällige Kennung */
