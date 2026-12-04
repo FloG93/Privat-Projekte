@@ -108,7 +108,10 @@ export async function createAppState({ repo, persistent, redraw, notify, afterSa
       await app.reload()
       channel?.postMessage('changed')
       if (opts.redraw !== false) redraw()
-      await afterSave?.()
+      // Zwischenstand u. Ä. im Hintergrund: Die Eingabe ist schon gespeichert.
+      // Würde hier gewartet und scheiterte es (Speicher knapp), hieße es
+      // „nicht gespeichert“ – ein zweiter Tipp legte dann alles doppelt an.
+      if (afterSave) void afterSave().catch(() => {})
     },
     notify,
     redraw,

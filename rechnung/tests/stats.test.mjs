@@ -82,3 +82,23 @@ describe('yearStats', () => {
     assert.deepEqual(empty.topCustomers, [])
   })
 })
+
+describe('Storno über den Jahreswechsel (Soll-Versteuerung)', () => {
+  const list = /** @type {import('../js/model.js').Invoice[]} */ ([])
+  const open = newOpenInvoice('k1')
+  open.positions.push(positionFromEntry(hecke, 10, '2026-12-10'))
+  const dec = issueInvoice(open, { company, customer: berger, invoices: list, issueDate: '2026-12-15' })
+  list.push(dec)
+  list.push(buildCancellation(dec, { company, invoices: list, issueDate: '2027-01-08' }))
+  it('die Dezember-Rechnung bleibt im 4. Quartal 2026', () => {
+    assert.equal(yearStats(list, [], 2026, '2027-01-10').vatByQuarter.byInvoice[3], 8550)
+    assert.equal(yearStats(list, [], 2026, '2027-01-10').netByMonth.byInvoice[11], 45000)
+  })
+  it('die Berichtigung steht im 1. Quartal 2027', () => {
+    assert.equal(yearStats(list, [], 2027, '2027-01-10').vatByQuarter.byInvoice[0], -8550)
+  })
+  it('Kunden und Offenes lassen beide weg', () => {
+    const s = yearStats(list, [], 2026, '2027-01-10')
+    assert.deepEqual([s.topCustomers.length, s.open.count], [0, 0])
+  })
+})

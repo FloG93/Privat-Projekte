@@ -130,12 +130,19 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
       contactWidth = Math.max(contactWidth, doc.getTextWidth(fitted))
       doc.text(fitted, RIGHT, 16 + index * 3.9, { align: 'right' })
     })
-    const nameWidth = RIGHT - LEFT - contactWidth - 8
+    // Name rechts neben dem Quadrat; passt er nicht in eine Zeile, auf zwei
+    // (bei sehr langen Namen drei) Zeilen umbrechen – nie über das Quadrat.
+    const nameWidth = RIGHT - LEFT - 6 - contactWidth - 8
     const single = fitLine(company.name, nameWidth, 15, 12, 'bold')
     if (single === company.name) doc.text(single, LEFT + 6, 24)
     else {
       font(12, 'bold')
-      doc.text(wrap(company.name, nameWidth, 2), LEFT, 21.5)
+      let lines = doc.splitTextToSize(company.name, nameWidth)
+      if (lines.length > 2) {
+        font(10.5, 'bold')
+        lines = wrap(company.name, nameWidth, 3)
+      }
+      doc.text(lines, LEFT + 6, 23.6)
     }
   }
 
@@ -145,12 +152,26 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
     doc.setDrawColor(RULE)
     doc.setLineWidth(0.2)
     doc.line(LEFT, 47.2, LEFT + ADDRESS_WIDTH, 47.2)
-    font(11)
-    const lines = [customer.name, customer.contact ? `z. H. ${customer.contact}` : '', customer.street, `${customer.zip} ${customer.city}`.trim()]
-      .filter((l) => l.trim() !== '')
-      .flatMap((l) => wrap(l, ADDRESS_WIDTH, 2))
-      .slice(0, 6)
-    lines.forEach((line, index) => doc.text(line, LEFT, 53 + index * 5))
+    // Name und Anschrift des Empfängers gehören vollständig auf die Rechnung
+    // (§ 14 Abs. 4 UStG): umbrechen statt kürzen, bei vielen Zeilen kleiner.
+    /** @type {[string, number][]} Text, höchstens so viele Zeilen */
+    const parts = /** @type {[string, number][]} */ ([
+      [customer.name, 4],
+      [customer.contact ? `z. H. ${customer.contact}` : '', 2],
+      [customer.street, 2],
+      [`${customer.zip} ${customer.city}`.trim(), 2],
+    ]).filter(([l]) => l.trim() !== '')
+    const layout = (/** @type {number} */ size) => {
+      font(size)
+      return parts.flatMap(([l, max]) => wrap(l, ADDRESS_WIDTH, max))
+    }
+    let lines = layout(11)
+    let step = 5
+    if (lines.length > 6) {
+      lines = layout(9.5)
+      step = 4.2
+    }
+    lines.forEach((line, index) => doc.text(line, LEFT, 53 + index * step))
   }
 
   const drawInfo = () => {
@@ -267,10 +288,11 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
           doc.text(row.date, COL_DATE, y)
           font(9)
           doc.text(fitLine(row.quantity, COL_QTY - COL_TEXT - COL_TEXT_WIDTH - 2, 9, 7), COL_QTY, y, { align: 'right' })
+          // Große Beträge (ab 100.000 €) etwas kleiner, damit sie nicht in die Nachbarspalte laufen.
+          doc.text(fitLine(row.unitPrice, COL_PRICE - COL_QTY - 3, 9, 6.5), COL_PRICE, y, { align: 'right' })
           font(9)
-          doc.text(row.unitPrice, COL_PRICE, y, { align: 'right' })
           doc.text(row.vat, COL_VAT, y, { align: 'right' })
-          doc.text(row.net, COL_NET, y, { align: 'right' })
+          doc.text(fitLine(row.net, COL_NET - COL_VAT - 2.5, 9, 6.5), COL_NET, y, { align: 'right' })
           first = false
         }
         y += (chunk.length - 1) * LINE + 2.2
@@ -367,16 +389,19 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
     setLine(model.isCancellation ? STORNO_INK : ACCENT)
     doc.setLineWidth(0.3)
     doc.line(LEFT, FOOTER_RULE, RIGHT, FOOTER_RULE)
+    /** @type {[number, number][]} Spalte: x, Breite */
+    const slots = [[LEFT, 49], [77, 53], [133, RIGHT - 133]]
+    font(7.5, 'normal', MUTED)
+    // Langer Firmenname: zwei Zeilen statt abgeschnitten.
+    const nameLines = /** @type {string[]} */ (doc.splitTextToSize(company.name, slots[0]?.[1] ?? 49)).length > 1 ? wrap(company.name, slots[0]?.[1] ?? 49, 2) : [company.name]
     const columns = [
-      [company.name, company.street, `${company.zip} ${company.city}`.trim()],
+      [...nameLines, company.street, `${company.zip} ${company.city}`.trim()],
       [company.phone ? `Tel. ${company.phone}` : '', company.email],
       [company.taxNumber ? `Steuernr. ${company.taxNumber}` : '', company.iban ? `IBAN ${formatIban(company.iban)}` : '', company.bic ? `BIC ${company.bic}` : ''],
     ]
-    /** @type {[number, number][]} */
-    const slots = [[LEFT, 51], [78, 48], [128, 62]]
     columns.forEach((lines, column) => {
       const [x, width] = slots[column] ?? [LEFT, 50]
-      lines.filter((l) => l.trim() !== '').forEach((line, row) => doc.text(fitLine(line, width, 7.5, 6, 'normal', MUTED), x, FOOTER_RULE + 4 + row * 3.4))
+      lines.filter((l) => l.trim() !== '').forEach((line, row) => doc.text(fitLine(line, width, 7.5, 5.5, 'normal', MUTED), x, FOOTER_RULE + 4 + row * 3.3))
     })
     if (pages > 1) {
       font(8, 'normal', MUTED)

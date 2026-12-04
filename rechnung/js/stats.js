@@ -1,8 +1,12 @@
 /**
  * Statistik je Jahr – reine Funktionen, getestet.
  *
- * Gezählt werden nur erstellte Rechnungen; stornierte Rechnungen und
- * Stornorechnungen bleiben beide draußen, sie heben sich ohnehin auf. „Nach
+ * Gezählt werden nur erstellte Rechnungen. Für Umsatz und Umsatzsteuer nach
+ * Rechnungsdatum (Soll-Versteuerung) zählen stornierte Rechnungen und
+ * Stornorechnungen jeweils in ihrem eigenen Monat: Im selben Zeitraum heben sie
+ * sich auf; wird eine Dezember-Rechnung erst im Januar storniert, gehört die
+ * Berichtigung ins neue Quartal (§ 17 UStG), die Dezember-Rechnung bleibt in
+ * ihrem. Kunden, Tätigkeiten, Stunden und Offenes lassen beide weg. „Nach
  * Zahlungseingang“ verteilt Netto und Steuer einer Rechnung anteilig auf den
  * Monat der Zahlung (für die Ist-Versteuerung).
  */
@@ -54,12 +58,17 @@ export function yearStats(invoices, payments, year, todayISO) {
   /** @type {Record<PositionKind, number>} */
   const shareByKind = { work: 0, material: 0, travel: 0, disposal: 0 }
 
+  // Soll: alle erstellten Rechnungen des Jahres, auch stornierte und Stornos.
+  for (const invoice of invoices) {
+    if (invoice.status !== 'issued' || !invoice.totals || !(invoice.date ?? '').startsWith(prefix)) continue
+    const month = Number((invoice.date ?? '').slice(5, 7)) - 1
+    byInvoice[month] += invoice.totals.net
+    vatByInvoice[Math.floor(month / 3)] += invoice.totals.vat
+  }
+
   for (const invoice of ofYear) {
     const totals = invoice.totals
     if (!totals) continue
-    const month = Number((invoice.date ?? '').slice(5, 7)) - 1
-    byInvoice[month] += totals.net
-    vatByInvoice[Math.floor(month / 3)] += totals.vat
     let invoiceHours = 0
     for (const p of invoice.positions) {
       const net = lineCents(p.quantity, p.unitCents)

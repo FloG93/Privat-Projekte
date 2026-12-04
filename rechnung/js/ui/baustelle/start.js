@@ -4,7 +4,7 @@
  */
 
 import { emptyCustomer, newOpenInvoice } from '../../model.js'
-import { el } from '../dom.js'
+import { el, once } from '../dom.js'
 import { icon } from '../icons.js'
 import { routeHash } from '../router.js'
 import { bar, openSince } from './common.js'
@@ -43,14 +43,14 @@ export function renderStart(app) {
   /** @param {Customer} c @param {Invoice[]} opens */
   const go = (c, opens) => {
     if (opens.length > 0) location.hash = routeHash({ area: 'baustelle', screen: 'kunde', params: { customerId: c.id } })
-    else void startInvoice(app, c.id)
+    else return startInvoice(app, c.id)
   }
   /** Kunde mit offener Rechnung: große Kachel mit Pfeil (Entwurf 1b). @param {Customer} c */
   const openTile = (c) => {
     const opens = open.filter((i) => i.customerId === c.id)
     return el(
       'button',
-      { class: 'b-tile open', type: 'button', 'data-name': c.name.toLowerCase(), onclick: () => go(c, opens) },
+      { class: 'b-tile open', type: 'button', 'data-name': c.name.toLowerCase(), onclick: once(() => go(c, opens), { keep: true }) },
       el('span', { class: 'b-tag' }, opens.length > 1 ? `${opens.length} offene Rechnungen` : 'Offene Rechnung'),
       el('b', {}, c.name),
       ...opens.map((i) => el('span', { class: 'b-sub' }, `seit ${openSince(i)}${i.title ? ` · ${i.title}` : ''} · ${i.positions.length} ${i.positions.length === 1 ? 'Position' : 'Positionen'}`)),
@@ -61,7 +61,7 @@ export function renderStart(app) {
   const tile = (c) =>
     el(
       'button',
-      { class: 'b-tile', type: 'button', 'data-name': c.name.toLowerCase(), onclick: () => go(c, []) },
+      { class: 'b-tile', type: 'button', 'data-name': c.name.toLowerCase(), onclick: once(() => go(c, []), { keep: true }) },
       el('b', {}, c.name),
       el('span', {}, `${c.kind === 'business' ? 'Firma · ' : ''}${`${c.zip} ${c.city}`.trim()}`),
     )
@@ -140,17 +140,17 @@ export function renderCustomerNew(app) {
     el('button', {
       class: 'b-btn primary huge',
       type: 'button',
-      onclick: async () => {
+      onclick: once(async () => {
         if (name.field.value.trim() === '' || street.field.value.trim() === '' || city.field.value.trim() === '') {
           error.textContent = 'Bitte Name, Straße und Ort eintragen – sie gehören auf die Rechnung.'
           error.hidden = false
-          return
+          return false
         }
         const record = { ...customer, kind, name: name.field.value.trim(), street: street.field.value.trim(), zip: zip.field.value.trim(), city: city.field.value.trim() }
         const invoice = newOpenInvoice(record.id)
         await app.save([{ store: 'customers', op: 'put', record }, { store: 'invoices', op: 'put', record: invoice }])
         location.hash = routeHash({ area: 'baustelle', screen: 'rechnung', params: { id: invoice.id } })
-      },
+      }, { keep: true }),
     }, 'Anlegen und loslegen'),
   )
 }

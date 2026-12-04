@@ -9,7 +9,7 @@ import { invoiceTotals } from '../../calc.js'
 import { addDays, formatDate, formatMoney, localDate, todayISO } from '../../format.js'
 import { issueInvoice, newOpenInvoice, nextInvoiceNumber, serviceRange, validateIssue } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
-import { compact, el, haptic } from '../dom.js'
+import { compact, el, haptic, once } from '../dom.js'
 import { icon } from '../icons.js'
 import { buildPdfRecord, issueAndArchive } from '../issue.js'
 import { routeHash } from '../router.js'
@@ -115,7 +115,7 @@ export function renderReview(app, route) {
   const customer = app.data.customers.find((c) => c.id === invoice.customerId)
   const root = el('section', { class: 'view' })
   const range = serviceRange(invoice.positions)
-  const date = el('input', { type: 'date', value: todayISO() < range.to ? range.to : todayISO(), min: range.to, 'aria-label': 'Rechnungsdatum' })
+  const date = el('input', { type: 'date', value: todayISO() < range.to ? range.to : todayISO(), min: range.to, max: todayISO(), 'aria-label': 'Rechnungsdatum' })
   const busy = { on: false }
 
   /** Erstellt die Rechnung; ein zweiter Tipp während des Erstellens wird ignoriert. @param {HTMLButtonElement} button */
@@ -137,7 +137,9 @@ export function renderReview(app, route) {
 
   const draw = () => {
     const ctx = { company: app.data.company, customer, invoices: app.data.invoices, issueDate: date.value }
-    const errors = validateIssue(invoice, ctx)
+    // Ein Datum nach heute (Tippfehler wie 2062) ergäbe eine Nummer aus der
+    // Zukunft und eine Lücke in der Nummernfolge.
+    const errors = [...validateIssue(invoice, ctx), ...(date.value > todayISO() ? ['Das Rechnungsdatum liegt in der Zukunft. Eine Rechnung trägt das Datum, an dem sie erstellt wird.'] : [])]
     const mode = taxModeAt(app.data.company.taxPeriods, range.to)
     const t = invoiceTotals(invoice.positions, mode)
     const split = errors.some((e) => e.includes('Stichtag'))
@@ -187,7 +189,8 @@ export function renderReview(app, route) {
         'div',
         { class: 'b-hero' },
         el('span', { class: 'b-label' }, 'Kunde zahlt'),
-        el('b', { class: 'num' }, formatMoney(t.gross)),
+        // Lange Beträge kleiner, damit sie einzeilig auf jedes Handy passen.
+        el('b', { class: 'num', style: `--chars:${formatMoney(t.gross).length}` }, formatMoney(t.gross)),
         el('span', {}, mode === 'regular' ? `${formatMoney(t.net)} netto + ${formatMoney(t.vat)} USt${t.byRate.length === 1 ? ` (${t.byRate[0]?.rate} %)` : ''}` : 'Kleinunternehmer, ohne USt'),
       ),
       el('div', { class: 'b-checks' }, ...checkRows),
@@ -225,13 +228,13 @@ export async function renderDone(app, route) {
   const shareButton = el('button', {
     class: 'b-btn primary huge',
     type: 'button',
-    onclick: async () => {
+    onclick: once(async () => {
       if (!pdf) return
       const result = await shareFile(pdfBlob(pdf), pdfFileName(invoice), shareText)
       if (result === 'cancelled') return
       shareButton.textContent = result === 'shared' ? '✓ Geteilt' : '✓ Heruntergeladen'
       app.notify('Der Begleittext liegt auch in der Zwischenablage – falls er fehlt, einfach einfügen.')
-    },
+    }),
   }, 'PDF teilen (Mail, WhatsApp …)')
   // Zweite Ebene: das PDF an einen Ort außerhalb des Handys (Drive o. Ä.).
   const filed = filedText(app, invoice)
@@ -239,13 +242,11 @@ export async function renderDone(app, route) {
     class: 'b-btn',
     type: 'button',
     disabled: filed !== null,
-    onclick: async () => {
-      if (!pdf) return
-      if (await fileInvoices(app, [{ invoice, pdf }])) {
-        fileButton.disabled = true
-        fileButton.replaceChildren(el('span', { class: 'b-btn-icon' }, icon('check', 22), 'Abgelegt'))
-      }
-    },
+    onclick: once(async () => {
+      if (!pdf) return false
+      if (!(await fileInvoices(app, [{ invoice, pdf }]))) return false
+      fileButton.replaceChildren(el('span', { class: 'b-btn-icon' }, icon('check', 22), 'Abgelegt'))
+    }, { keep: true }),
   }, el('span', { class: 'b-btn-icon' }, icon(filed ? 'check' : 'folder', 22), filed ? 'Abgelegt' : 'Im Archiv ablegen (z. B. Drive)'))
   const fileHint = el('p', { class: 'muted b-file-hint' }, filed ? `Liegt außerhalb des Handys (${filed}).` : 'Damit die Rechnung nicht nur auf diesem Handy liegt: einmal in Google Drive o. Ä. speichern.')
   return el(

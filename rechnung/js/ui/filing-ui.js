@@ -7,7 +7,7 @@
 
 import { formatDate, localDate } from '../format.js'
 import { SHARE_BATCH, fileChange, unfileChange, unfiledInvoices } from '../filing.js'
-import { el, haptic } from './dom.js'
+import { el, haptic, once } from './dom.js'
 import { pdfBlob, pdfFileName, shareFiles } from './share.js'
 
 /** @typedef {import('./app-state.js').AppState} AppState */
@@ -64,7 +64,7 @@ export function unfiledBanner(app) {
     class: 'btn small primary',
     type: 'button',
     disabled: true,
-    onclick: () => void fileInvoices(app, ready),
+    onclick: once(async () => { if (!(await fileInvoices(app, ready))) return false }, { keep: true }),
   }, open.length > SHARE_BATCH ? `Die ersten ${SHARE_BATCH} ablegen` : open.length === 1 ? 'Jetzt ablegen' : 'Alle ablegen')
   void Promise.all(batch.map(async (invoice) => ({ invoice, pdf: invoice.pdfId ? await app.repo.get('pdfs', invoice.pdfId) : null }))).then((loaded) => {
     ready = /** @type {{ invoice: Invoice, pdf: PdfData }[]} */ (loaded.filter((l) => l.pdf))

@@ -10,7 +10,7 @@ import { formatDate, formatMoney, parseNum, todayISO } from '../../format.js'
 import { emptyCustomer } from '../../model.js'
 import { canDeleteCustomer, customerExtract, purgeChanges, retentionEnds } from '../../privacy.js'
 import { KIND_LABELS, catalogForm, newCatalogEntry } from '../baustelle/master-sheet.js'
-import { compact, el, openSheet } from '../dom.js'
+import { compact, el, once, openSheet } from '../dom.js'
 import { debounce, textField } from '../form-fields.js'
 import { routeHash } from '../router.js'
 import { shareFile } from '../share.js'
@@ -83,7 +83,7 @@ function customersTab(app) {
   const purgeable = customers.filter((c) => c.blocked && app.data.invoices.some((i) => i.customerId === c.id && i.status === 'issued') && canDeleteCustomer(c, app.data.invoices, today))
   return compact(
     el('div', { class: 'stack' }, ...cards),
-    el('button', { class: 'btn', type: 'button', onclick: () => app.save([{ store: 'customers', op: 'put', record: emptyCustomer() }]) }, '+ Kunde hinzufügen'),
+    el('button', { class: 'btn', type: 'button', onclick: once(() => app.save([{ store: 'customers', op: 'put', record: emptyCustomer() }])) }, '+ Kunde hinzufügen'),
     el('small', {}, 'Kunden mit Rechnungen lassen sich nur sperren, nicht löschen – Rechnungen sind 8 Jahre aufzubewahren. Gesperrte Kunden erscheinen nicht mehr im Führungsmodus.'),
     purgeable.length > 0
       ? el('div', { class: 'card stack' },

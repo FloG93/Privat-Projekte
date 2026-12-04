@@ -7,7 +7,7 @@ import { invoiceTotals } from '../../calc.js'
 import { formatDate, formatMoney, isValidDate, moneyInput, parseMoney, todayISO } from '../../format.js'
 import { copyPositions, dueDate, invoiceState, newId, newOpenInvoice, paidCents } from '../../model.js'
 import { modeFor, openSince } from '../baustelle/common.js'
-import { compact, el, haptic } from '../dom.js'
+import { compact, el, haptic, once } from '../dom.js'
 import { cancelAndArchive } from '../issue.js'
 import { routeHash } from '../router.js'
 import { openPdfPreview } from '../pdf-preview.js'
@@ -68,14 +68,14 @@ function paymentForm(app, invoice, slot) {
         el('button', {
           class: 'btn small primary',
           type: 'button',
-          onclick: async () => {
+          onclick: once(async () => {
             const cents = parseMoney(amount.value)
             if (!isValidDate(date.value) || cents === null || cents === 0) {
               error.textContent = 'Bitte Datum und Betrag eintragen.'
-              return
+              return false
             }
             await app.save([{ store: 'payments', op: 'put', record: { id: newId(), invoiceId: invoice.id, date: date.value, cents } }])
-          },
+          }, { keep: true }),
         }, 'Speichern'),
         el('button', { class: 'btn small', type: 'button', onclick: () => slot.replaceChildren() }, 'Abbrechen')),
     ),
@@ -89,8 +89,7 @@ function paymentForm(app, invoice, slot) {
  */
 function cancelForm(app, invoice, slot) {
   const busy = el('span', { class: 'muted' })
-  /** @param {boolean} recreate */
-  const run = async (recreate) => {
+  const run = once(async (/** @type {boolean} */ recreate) => {
     busy.textContent = 'Wird erstellt …'
     try {
       await cancelAndArchive(app, invoice, todayISO())
@@ -101,8 +100,9 @@ function cancelForm(app, invoice, slot) {
       }
     } catch (error) {
       busy.textContent = `Nicht storniert: ${error instanceof Error ? error.message : String(error)}`
+      return false
     }
-  }
+  }, { keep: true })
   slot.replaceChildren(
     el(
       'div',
@@ -152,7 +152,7 @@ export function renderOfficeInvoices(app) {
             type: 'button',
             onclick: () => slot.replaceChildren(el('div', { class: 'card error stack' }, el('span', {}, 'Diese offene Rechnung mit allen Positionen löschen?'),
               el('div', { class: 'row' },
-                el('button', { class: 'btn small danger', type: 'button', onclick: () => app.save([{ store: 'invoices', op: 'delete', id: i.id }]) }, 'Löschen'),
+                el('button', { class: 'btn small danger', type: 'button', onclick: once(() => app.save([{ store: 'invoices', op: 'delete', id: i.id }]), { keep: true }) }, 'Löschen'),
                 el('button', { class: 'btn small', type: 'button', onclick: () => slot.replaceChildren() }, 'Abbrechen')))),
           }, 'Löschen')),
         slot,
@@ -177,7 +177,7 @@ export function renderOfficeInvoices(app) {
       const filed = filedText(app, i)
       const reminders = app.data.reminders.filter((r) => r.invoiceId === i.id).map((r) => r.date).sort()
       const lastReminder = reminders[reminders.length - 1]
-      const remind = () => withPdf(async (r) => {
+      const remind = once(() => withPdf(async (r) => {
         const text = fillTemplate(app.data.company.reminderText, textValues(i, app.data.payments, todayISO()))
         const result = await shareFile(pdfBlob(r), pdfFileName(i), text)
         if (result === 'cancelled') return
@@ -187,7 +187,7 @@ export function renderOfficeInvoices(app) {
         app.notify(`Erinnerung zu ${i.number} vermerkt. Der Text liegt auch in der Zwischenablage.`, async () => {
           await app.save([{ store: 'reminders', op: 'delete', id: reminder.id }])
         })
-      })
+      }))
       return el(
         'div',
         { class: 'card invoice' },
@@ -203,25 +203,25 @@ export function renderOfficeInvoices(app) {
               class: 'btn small',
               type: 'button',
               onpointerdown: prefetch,
-              onclick: () => withPdf(async (r) => {
+              onclick: once(() => withPdf(async (r) => {
                 const result = await shareFile(pdfBlob(r), pdfFileName(i), fillTemplate(app.data.company.shareText, textValues(i, app.data.payments, todayISO())))
                 if (result !== 'cancelled') app.notify('Der Begleittext liegt auch in der Zwischenablage – falls er fehlt, einfach einfügen.')
-              }),
+              })),
             }, 'Teilen'),
-            filed ? null : el('button', { class: 'btn small', type: 'button', onpointerdown: prefetch, onclick: () => withPdf((r) => fileInvoices(app, [{ invoice: i, pdf: r }]).then(() => undefined)) }, 'Ablegen'),
+            filed ? null : el('button', { class: 'btn small', type: 'button', onpointerdown: prefetch, onclick: once(() => withPdf((r) => fileInvoices(app, [{ invoice: i, pdf: r }]).then(() => undefined))) }, 'Ablegen'),
             state === 'overdue' ? el('button', { class: 'btn small primary', type: 'button', onpointerdown: prefetch, onclick: remind }, lastReminder ? 'Nochmal erinnern' : 'Erinnerung schicken') : null,
             state === 'issued' || state === 'overdue' ? el('button', { class: 'btn small', type: 'button', onclick: () => paymentForm(app, i, slot) }, 'Zahlung erfassen') : null,
             state === 'paid' ? el('button', {
               class: 'btn small',
               type: 'button',
-              onclick: async () => {
+              onclick: once(async () => {
                 // Ein Fehltipp darf keine Zahlung kosten: mit Rückgängig.
                 const removed = app.data.payments.filter((p) => p.invoiceId === i.id)
                 await app.save(removed.map((p) => ({ store: 'payments', op: 'delete', id: p.id })))
                 app.notify(`Zahlung zu ${i.number} zurückgenommen.`, async () => {
                   await app.save(removed.map((p) => ({ store: 'payments', op: 'put', record: p })))
                 })
-              },
+              }, { keep: true }),
             }, 'Zahlung zurücknehmen') : null,
             state !== 'cancelled' && state !== 'cancellation' ? el('button', { class: 'btn small danger', type: 'button', onclick: () => cancelForm(app, i, slot) }, 'Stornieren') : null,
           )),

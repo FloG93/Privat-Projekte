@@ -7,7 +7,7 @@
 import { backupFileName, exportAll, readBackupFile, reminderState, restoreAll, restoreSnapshot, verifyPayload } from '../../backup.js'
 import { WrongPasswordError, encryptJson } from '../../crypto.js'
 import { formatDate, localDate, todayISO } from '../../format.js'
-import { compact, el, openSheet } from '../dom.js'
+import { compact, el, once, openSheet } from '../dom.js'
 import { restoreLegacy } from '../import-legacy.js'
 import { shareFile } from '../share.js'
 import { officeTabs } from './common.js'
@@ -69,7 +69,7 @@ export async function renderOfficeBackup(app) {
   const checkPw = el('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Passwort der Sicherung' })
   const checkStatus = el('div', { 'aria-live': 'polite' })
 
-  const create = async () => {
+  const create = once(async () => {
     if (pw1.value.length < 8) {
       createStatus.textContent = 'Bitte ein Passwort mit mindestens 8 Zeichen wählen.'
       return
@@ -91,7 +91,7 @@ export async function renderOfficeBackup(app) {
     } catch (error) {
       createStatus.textContent = `Sicherung fehlgeschlagen: ${message(error)}`
     }
-  }
+  })
 
   /** @param {boolean} apply */
   const readAndMaybeApply = async (apply) => {
@@ -268,23 +268,23 @@ function archiveCard(app) {
       const mark = el('button', {
         class: 'btn small',
         type: 'button',
-        onclick: async () => {
+        onclick: once(async () => {
           await app.save([fileChange(app.data.filing, toMark, 'zip')])
           app.notify(`${toMark.length} ${toMark.length === 1 ? 'Rechnung' : 'Rechnungen'} als abgelegt vermerkt.`)
-        },
+        }, { keep: true }),
       }, `ZIP liegt sicher – ${toMark.length} als abgelegt vermerken`)
       const markNote = el('p', { class: 'muted' })
       const save = el('button', {
         class: 'btn primary',
         type: 'button',
-        onclick: async () => {
+        onclick: once(async () => {
           const result = await shareFile(blob, archive.fileName)
           if (result === 'cancelled') return
           save.textContent = result === 'shared' ? '✓ Geteilt' : '✓ Heruntergeladen'
           if (toMark.length === 0) return
           markNote.textContent = result === 'downloaded' ? 'Die ZIP liegt jetzt im Download-Ordner. Erst wenn sie in Drive, auf einem USB-Stick o. Ä. liegt, gilt sie als abgelegt:' : 'Wenn die ZIP angekommen ist:'
           if (!mark.isConnected) status.append(markNote, mark)
-        },
+        }),
       }, `ZIP speichern (${mb} MB)`)
       status.replaceChildren(...compact(
         el('p', { class: archive.problems.length > 0 ? 'muted' : 'ok-line' }, `${archive.problems.length > 0 ? '' : '✓ '}${archive.included.length} PDFs geprüft und gepackt, dazu Rechnungsliste (Excel) und Prüfsummen.`),

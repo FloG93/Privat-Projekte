@@ -150,6 +150,12 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
   ersten Start übernommen (`migrate.js`, `ui/import-legacy.js`) und nie
   gelöscht. `legacy-store.js`, `model-legacy.js`, `calc-legacy.js`,
   `pdf-legacy.js` bleiben dafür dauerhaft im Repo.
+- **Doppeltipp:** Jeder Knopf, der speichert, teilt oder anlegt, läuft über
+  `once()` aus `ui/dom.js` (`false` zurückgeben = Eingabe fehlt, wieder frei;
+  `{ keep: true }`, wenn danach die Seite wechselt). `main.js` ignoriert Tipps
+  kurz nach einem Seitenwechsel (`GHOST_MS`), `openSheet` öffnet kein zweites
+  Blatt. `app.save` wartet nicht auf den Zwischenstand (`afterSave` läuft im
+  Hintergrund) – ein gescheiterter Zwischenstand ist kein „nicht gespeichert“.
 - Sicherungen nur verschlüsselt (`crypto.js`, PBKDF2 600 000 + AES-GCM).
   Kunden mit Rechnungen nur sperren, löschen erst nach 8 Jahren (`privacy.js`).
 - Service Worker: Präfix `pp-rechnung-`. **Bei jeder Dateiänderung die
@@ -160,4 +166,9 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
   Test prüft es). Sie liegen auf `<body data-rt=…>` (gesetzt in `main.js`), `css/v2.css`
   bildet sie auf die Namen aus `shared/css/ui.css` ab und kommt als letzte CSS-Datei.
 - PDF-Schrift Noto Sans unter `vendor/fonts/` (OFL); Layout-Änderungen immer
-  als PDF ansehen (Umlaute, „ı“, €, Seitenumbruch), kein Test ersetzt das.
+  als PDF ansehen (Umlaute, „ı“, €, Seitenumbruch, sehr lange Namen, Beträge
+  ab 100.000 €), kein Test ersetzt das. Name und Anschrift des Empfängers nie
+  kürzen (§ 14 Abs. 4 UStG) – umbrechen.
+- Handy-Darstellung: Auswahl-Knöpfe (`.b-chips`) brechen um statt zu
+  quetschen; vor dem Veröffentlichen bei 320/360/384/412 px und großer
+  Schrift ansehen (Galaxy S24+ = 384 px).

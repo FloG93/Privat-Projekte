@@ -78,6 +78,28 @@
     main.prepend(box)
   }
 
+  /**
+   * Zu alter Browser (vor Chrome 98 / iOS 15.4): Die App nutzt Funktionen, die
+   * es dort nicht gibt, und bliebe leer. Gleich sagen, was hilft.
+   */
+  function tooOld() {
+    return typeof window.structuredClone !== 'function' || typeof Object.hasOwn !== 'function' || !('indexedDB' in window) || !('noModule' in HTMLScriptElement.prototype)
+  }
+  if (tooOld()) {
+    var main = document.getElementById('app')
+    if (main) {
+      shown = true
+      var old = document.createElement('div')
+      old.className = 'boot-guard card'
+      old.setAttribute('role', 'alert')
+      old.innerHTML =
+        '<h2>Dieser Browser ist zu alt für die App</h2>' +
+        '<p>Bitte den Browser bzw. das Handy aktualisieren: Android – Chrome im Play Store aktualisieren; iPhone – iOS 15.4 oder neuer (Einstellungen → Allgemein → Softwareupdate).</p>' +
+        '<p>Danach die App einfach wieder öffnen.</p>'
+      main.prepend(old)
+    }
+  }
+
   setTimeout(show, 6000)
   // Lädt ein Skript nicht (z. B. fehlende Datei), nicht erst warten.
   window.addEventListener('error', function (event) {
