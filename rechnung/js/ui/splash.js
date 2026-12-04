@@ -11,8 +11,11 @@
  * - spätestens nach 8 Sekunden per CSS, falls gar kein Skript läuft.
  */
 
-/** So lange bleibt er mindestens stehen, gerechnet ab dem Öffnen der Seite. */
-export const SPLASH_MIN_MS = 900
+/**
+ * So lange bleibt er mindestens stehen, gerechnet ab dem Öffnen der Seite –
+ * lang genug, um die Begrüßung (`js/greeting.js`) zu lesen.
+ */
+export const SPLASH_MIN_MS = 1400
 
 /** Dauer des Ausblendens (muss zur Übergangszeit in index.html passen). */
 const FADE_MS = 300

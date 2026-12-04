@@ -19,6 +19,7 @@
       CSS-Dateien beim ersten Bild da ist. js/ui/splash.js blendet ihn aus,
       boot-guard.js entfernt ihn bei einer Meldung; nach 8 s geht er per CSS
       von selbst weg, falls kein Skript läuft. Farbe = background_color im Manifest.
+      Die Begrüßung (Tageszeit, Tag, Name) setzt js/greeting.js gleich dahinter.
     -->
     <style>
       #splash {
@@ -61,20 +62,35 @@
         position: absolute;
         left: 16px;
         right: 16px;
-        top: calc(50% + 84px);
+        top: calc(50% + 80px);
         text-align: center;
+        animation: splash-rise 0.45s ease-out 0.15s backwards;
       }
-      .splash-name {
-        font-size: 34px;
+      .splash-title {
+        font-size: 30px;
         font-weight: 700;
         letter-spacing: -0.01em;
-        line-height: 1.1;
+        line-height: 1.15;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
       }
-      .splash-sub {
-        margin-top: 6px;
+      .splash-line {
+        margin-top: 8px;
         font-family: 'Hanken Grotesk', system-ui, sans-serif;
         font-size: 17px;
-        opacity: 0.82;
+        line-height: 1.35;
+        opacity: 0.85;
+        text-wrap: balance;
+      }
+      .splash-brand {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: calc(28px + env(safe-area-inset-bottom));
+        text-align: center;
+        font-family: 'Hanken Grotesk', system-ui, sans-serif;
+        font-size: 15px;
+        opacity: 0.7;
       }
       /* Dauert der Start länger, zeigen drei Punkte, dass noch etwas passiert. */
       .splash-dots {
@@ -83,7 +99,7 @@
         gap: 8px;
         margin-top: 28px;
         opacity: 0;
-        animation: splash-show 0.3s ease 1.4s forwards;
+        animation: splash-show 0.3s ease 2.2s forwards;
       }
       .splash-dots i {
         width: 8px;
@@ -97,11 +113,12 @@
       .splash-dots i:nth-child(3) { animation-delay: 0.4s; }
       @keyframes splash-write { from { transform: scaleX(0); } }
       @keyframes splash-show { to { opacity: 1; } }
+      @keyframes splash-rise { from { opacity: 0; transform: translateY(8px); } }
       @keyframes splash-dot { 50% { opacity: 1; } }
       @keyframes splash-failsafe { to { opacity: 0; visibility: hidden; pointer-events: none; } }
       @media (prefers-reduced-motion: reduce) {
         #splash, .splash-logo { transition: none; }
-        .splash-logo .ln, .splash-dots i { animation: none; }
+        .splash-logo .ln, .splash-dots i, .splash-text { animation: none; }
       }
       @media print {
         #splash { display: none; }
@@ -126,11 +143,13 @@
         <g fill="#0e7a52"><rect class="ln" x="24" y="17" width="16" height="3.6" rx="1.8" /><rect class="ln" x="24" y="25" width="16" height="3.6" rx="1.8" /><rect class="ln" x="29" y="35" width="11" height="6" rx="2" /></g>
       </svg>
       <div class="splash-text">
-        <div class="splash-name">Rechnung</div>
-        <div class="splash-sub">Baustelle und Büro</div>
+        <div class="splash-title" id="splash-title">Hallo!</div>
+        <div class="splash-line" id="splash-line"></div>
         <div class="splash-dots"><i></i><i></i><i></i></div>
       </div>
+      <div class="splash-brand"><b>Rechnung</b> · Baustelle und Büro</div>
     </div>
+    <script src="js/greeting.js"></script>
     <header class="appbar">
       <div class="wrap appbar-inner">
         <span class="brand">Rechnung</span>

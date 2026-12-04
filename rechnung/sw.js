@@ -36,6 +36,7 @@ const ASSETS = [
   './js/filing.js',
   './js/format.js',
   './js/girocode.js',
+  './js/greeting.js',
   './js/legacy-store.js',
   './js/main.js',
   './js/migrate.js',
