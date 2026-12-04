@@ -673,6 +673,66 @@ input[aria-invalid='true'] {
   padding-inline: var(--s3);
 }
 
+/* Ablage: Markierung an der Karte, Hinweis in Liste und Fertig-Bildschirm. */
+.unfiled-note {
+  font-size: var(--fs-sm);
+  color: color-mix(in srgb, var(--warn) 70%, var(--text, currentColor));
+  font-weight: 600;
+}
+.filing-banner {
+  flex-wrap: wrap;
+}
+.filing-banner .muted {
+  display: block;
+  font-size: var(--fs-sm);
+}
+.b-file-hint {
+  margin-top: calc(-1 * var(--s1, 0.25rem));
+  font-size: var(--fs-sm);
+}
+
+/* Büro → Sicherung: drei Ebenen mit Ampel. */
+.levels {
+  list-style: none;
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem;
+  margin: 0.6rem 0;
+}
+.level {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+}
+.level > span:last-child {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.level-dot {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.level.due .level-dot {
+  background: var(--warn);
+}
+.level.overdue .level-dot {
+  background: var(--bad);
+}
+.banner-line {
+  font-weight: 600;
+}
+.banner-line.due {
+  color: color-mix(in srgb, var(--warn) 70%, var(--text, currentColor));
+}
+.banner-line.overdue {
+  color: var(--bad);
+}
+
 /* Büro → Rechnungen: Hinweis „Erinnert am …“ unter dem Status. */
 .reminder-note {
   font-size: var(--fs-sm);

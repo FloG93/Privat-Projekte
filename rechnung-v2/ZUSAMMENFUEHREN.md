@@ -87,7 +87,12 @@ Test-Job `rechnung-v2` in `tests.yml`, Abschnitt in `CLAUDE.md`.
 3. Mit Handschuh: Knöpfe und Kacheln treffsicher? Lesbar in der Sonne (hell) und
    mit schwarzem Grund (dunkel)?
 4. Büro: Zahlung erfassen und zurücknehmen, Storno einer Testrechnung, Statistik,
-   Sicherung erstellen und prüfen.
+   Sicherung erstellen und prüfen. Ablage (im Testmodus): „Alle ablegen“ → öffnet das
+   Teilen-Menü mit mehreren PDFs → Drive → Ordner wählen → kommen alle an?
+   Fertig-Bildschirm „Im Archiv ablegen“. Sicherung → ZIP erstellen → speichern →
+   in der Dateien-App öffnen (Excel-Liste lesbar?). Komplettsicherung: öffnet jetzt
+   das Teilen-Menü (Drive) statt nur herunterzuladen? Danach „Sicherung prüfen …“
+   mit der Datei aus Drive.
 5. Flugmodus: App starten, Position erfassen.
 6. Hell/Dunkel im Stammdaten-Blatt, Querformat, 320 px schmales Gerät.
 

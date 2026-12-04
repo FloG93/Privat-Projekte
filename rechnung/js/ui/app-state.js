@@ -8,6 +8,7 @@
  * die anderen laden neu.
  */
 
+import { FILING_ID, normalizeFiling } from '../filing.js'
 import { DEFAULT_COMPANY } from '../model.js'
 
 /** @typedef {import('../repo.js').Repo} Repo */
@@ -41,6 +42,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {Invoice[]} invoices
  * @property {Payment[]} payments
  * @property {Reminder[]} reminders Zahlungserinnerungen
+ * @property {import('../filing.js').FilingRecord} filing welche Rechnungen schon abgelegt sind
  */
 /**
  * @typedef {object} AppState
@@ -68,6 +70,7 @@ export async function loadData(repo) {
     invoices: await repo.all('invoices'),
     payments: await repo.all('payments'),
     reminders: await repo.all('reminders'),
+    filing: normalizeFiling(await repo.get('settings', FILING_ID)),
   }
 }
 

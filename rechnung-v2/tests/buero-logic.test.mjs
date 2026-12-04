@@ -142,7 +142,7 @@ describe('Sicherung und Zwischenstände (Fachlogik der App)', () => {
     const v = await verifyPayload(payload)
     assert.ok(v.ok, v.problems.join(' '))
     const env = await encryptJson(payload, 'geheim1234', 1000)
-    assert.match(backupFileName(today), /\.rsich$/)
+    assert.match(backupFileName(today), /\.rsich(\.txt)?$/)
     await assert.rejects(readBackupFile(JSON.stringify(env), 'falsch'))
     const read = await readBackupFile(JSON.stringify(env), 'geheim1234')
     assert.equal(read.kind, 'payload')

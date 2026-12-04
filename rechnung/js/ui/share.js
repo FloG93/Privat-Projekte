@@ -7,24 +7,7 @@ import { base64ToBytes } from '../crypto.js'
 import { downloadBlob } from './dom.js'
 import { TEST_TEXT_PREFIX, isTestMode, testFileName } from '../test-mode.js'
 
-/** @typedef {import('../model.js').Invoice} Invoice */
-
-/**
- * Dateiname: `Rechnung_2026-001_Familie-Berger.pdf`, bei Storno `Stornorechnung_…`.
- * @param {Pick<Invoice, 'number' | 'customer' | 'cancels'>} invoice
- */
-export function pdfFileName(invoice) {
-  const customer = (invoice.customer?.name ?? '')
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ß/g, 'ss')
-    .replace(/ı/g, 'i')
-    .replace(/[^A-Za-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  const kind = invoice.cancels ? 'Stornorechnung' : 'Rechnung'
-  const number = (invoice.number ?? '').replace(/[^A-Za-z0-9._-]+/g, '-')
-  return customer ? `${kind}_${number}_${customer}.pdf` : `${kind}_${number}.pdf`
-}
+export { pdfFileName } from '../file-names.js'
 
 /**
  * Teilt eine Datei, optional mit Begleittext. Muss direkt aus dem Tipp heraus
@@ -57,6 +40,27 @@ export async function shareFile(blob, fileName, text) {
   }
   downloadBlob(blob, fileName)
   void copied
+  return 'downloaded'
+}
+
+/**
+ * Teilt mehrere Dateien auf einmal (z. B. PDFs in einen Drive-Ordner). Wie
+ * `shareFile` direkt aus dem Tipp heraus aufrufen. Kann der Browser das
+ * nicht, wird jede Datei einzeln heruntergeladen.
+ * @param {readonly { blob: Blob, name: string }[]} items
+ * @returns {Promise<'shared' | 'downloaded' | 'cancelled'>}
+ */
+export async function shareFiles(items) {
+  const files = items.map((item) => new File([item.blob], testFileName(item.name, isTestMode()), { type: item.blob.type }))
+  if (typeof navigator.canShare === 'function' && navigator.canShare({ files })) {
+    try {
+      await navigator.share({ files, title: files.length === 1 ? files[0]?.name ?? '' : `${files.length} Rechnungen` })
+      return 'shared'
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return 'cancelled'
+    }
+  }
+  for (const file of files) downloadBlob(file, file.name)
   return 'downloaded'
 }
 

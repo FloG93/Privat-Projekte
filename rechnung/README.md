@@ -76,11 +76,25 @@ es genau dort weiter.
 - **Sicherung nach dem Prinzip Gürtel und Hosenträger:** automatische
   Zwischenstände (die letzten 30, mindestens stündlich bei Änderungen und
   nach jeder Rechnung), archivierte Original-PDFs mit Prüfwert,
-  **verschlüsselte Sicherungsdatei** (`.rsich`, Passwort) zum Teilen in Cloud,
+  **verschlüsselte Sicherungsdatei** (`.rsich.txt` – als Text, damit Android
+  sie direkt nach Drive teilen kann; ältere `.rsich` lassen sich weiter
+  einspielen; Passwort) zum Teilen in Cloud,
   Mail oder auf einen USB-Stick, Erinnerung nach 7 bzw. 14 Tagen und
   „Sicherung prüfen“, ohne etwas zu verändern. Beim Einspielen einer älteren
   Sicherung bleiben danach erstellte Rechnungen samt PDF erhalten; eine
   fremde Sicherung mit denselben Rechnungsnummern wird abgewiesen.
+- **Ablage** (Büro → Sicherung, Ebene 1): Jede erstellte Rechnung wird einmal
+  über das Teilen-Menü außerhalb des Handys gespeichert (Google Drive o. Ä.) –
+  auf dem Fertig-Bildschirm („Im Archiv ablegen“), je Karte oder gesammelt
+  (bis 10 auf einmal). Nicht abgelegte Rechnungen sind markiert; nach 3 Tagen
+  leuchtet der Punkt im Menü. Der Vermerk steht in `settings/filing`
+  (`js/filing.js`), weil erstellte Rechnungen unveränderbar sind; er wird beim
+  Einspielen zusammengeführt und beim Zurückholen nie zurückgedreht.
+- **Archiv als ZIP** (`js/archive.js`, `js/zip.js`): alle PDFs eines Jahres,
+  dazu `Rechnungsliste.csv` (Excel), `Pruefsummen.txt` (`sha256sum -c`) und
+  `LIESMICH.txt`. Prüfwerte werden vorher nachgerechnet; Auffälligkeiten
+  stehen in `PROBLEME.txt`. Unverschlüsselt. Android lädt ZIPs herunter
+  (nicht teilbar), danach lässt sich der Inhalt als abgelegt vermerken.
 - Auf dem **iPhone** die App zum Home-Bildschirm hinzufügen – sonst löscht
   Safari die Daten nach 7 Tagen ohne Nutzung.
 - Kunden mit Rechnungen lassen sich nur sperren; gelöscht werden können sie

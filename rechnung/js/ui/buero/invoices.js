@@ -15,6 +15,7 @@ import { pdfBlob, pdfFileName, shareFile } from '../share.js'
 import { fillTemplate, textValues } from '../../share-text.js'
 import { base64ToBytes } from '../../crypto.js'
 import { officeTabs } from './common.js'
+import { fileInvoices, filedText, unfiledBanner } from '../filing-ui.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
 /** @typedef {import('../../model.js').Invoice} Invoice */
@@ -173,6 +174,7 @@ export function renderOfficeInvoices(app) {
         if (ready) return use(ready)
         return pdfRecord().then((r) => (r ? use(r) : app.notify('Das PDF fehlt im Archiv.')))
       }
+      const filed = filedText(app, i)
       const reminders = app.data.reminders.filter((r) => r.invoiceId === i.id).map((r) => r.date).sort()
       const lastReminder = reminders[reminders.length - 1]
       const remind = () => withPdf(async (r) => {
@@ -192,6 +194,7 @@ export function renderOfficeInvoices(app) {
         el('div', { class: 'invoice-head' }, el('strong', {}, i.number ?? ''), el('span', { class: 'amount' }, formatMoney(i.totals?.gross ?? 0))),
         el('div', { class: 'muted' }, `${i.customer?.name ?? ''} · ${formatDate(i.date ?? '')}`),
         el('span', { class: `status ${status.cls}` }, status.label),
+        filed ? null : el('div', { class: 'unfiled-note' }, 'noch nicht abgelegt'),
         lastReminder ? el('div', { class: 'muted reminder-note' }, reminders.length === 1 ? `Erinnert am ${formatDate(lastReminder)}` : `${reminders.length}× erinnert, zuletzt am ${formatDate(lastReminder)}`) : null,
         el('div', { class: 'invoice-actions' },
           ...compact(
@@ -205,6 +208,7 @@ export function renderOfficeInvoices(app) {
                 if (result !== 'cancelled') app.notify('Der Begleittext liegt auch in der Zwischenablage – falls er fehlt, einfach einfügen.')
               }),
             }, 'Teilen'),
+            filed ? null : el('button', { class: 'btn small', type: 'button', onpointerdown: prefetch, onclick: () => withPdf((r) => fileInvoices(app, [{ invoice: i, pdf: r }]).then(() => undefined)) }, 'Ablegen'),
             state === 'overdue' ? el('button', { class: 'btn small primary', type: 'button', onpointerdown: prefetch, onclick: remind }, lastReminder ? 'Nochmal erinnern' : 'Erinnerung schicken') : null,
             state === 'issued' || state === 'overdue' ? el('button', { class: 'btn small', type: 'button', onclick: () => paymentForm(app, i, slot) }, 'Zahlung erfassen') : null,
             state === 'paid' ? el('button', { class: 'btn small', type: 'button', onclick: () => app.save(app.data.payments.filter((p) => p.invoiceId === i.id).map((p) => ({ store: 'payments', op: 'delete', id: p.id }))) }, 'Zahlung zurücknehmen') : null,
@@ -221,6 +225,7 @@ export function renderOfficeInvoices(app) {
     root.replaceChildren(...compact(
       officeTabs('rechnungen'),
       el('h1', {}, 'Rechnungen'),
+      unfiledBanner(app),
       el('div', { class: 'row' },
         el('div', { class: 'chips', role: 'group', 'aria-label': 'Filter' }, ...filters.map(([value, label]) =>
           el('button', { class: 'chip', type: 'button', 'aria-pressed': String(view.filter === value), onclick: () => { view.filter = value; draw() } }, label))),
