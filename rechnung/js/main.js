@@ -32,6 +32,11 @@ const bottom = /** @type {HTMLElement} */ (document.querySelector('#bottomnav'))
  * @param {string} text
  * @param {'error' | 'info'} [kind]
  */
+/**
+ * @param {string} text
+ * @param {'error' | 'info' | 'warn'} [kind]
+ * @returns {HTMLElement}
+ */
 function addBanner(text, kind = 'error') {
   const box = el(
     'div',
@@ -40,6 +45,7 @@ function addBanner(text, kind = 'error') {
     kind === 'info' ? el('button', { class: 'btn small', type: 'button', onclick: () => box.remove() }, 'Verstanden') : null,
   )
   bannerBox.append(box)
+  return box
 }
 
 let saveErrorShown = false
@@ -152,6 +158,14 @@ async function start() {
   /** @type {import('./repo.js').Repo} */
   let repo
   try {
+    // Hängt das Öffnen (ältere Version hält die Datenbank fest, das Ereignis
+    // „blocked“ kommt nicht immer), nach kurzer Zeit erklären, was zu tun ist.
+    /** @type {{ banner: HTMLElement | null }} */
+    const wait = { banner: null }
+    const showWait = () => {
+      wait.banner ??= addBanner('Die App wartet auf ihre Datenbank. Läuft sie noch woanders – als installierte App oder in einem anderen Tab? Bitte dort schließen (in der Übersicht der offenen Apps wegwischen), dann geht es hier von selbst weiter.', 'info')
+    }
+    const waitTimer = setTimeout(showWait, 2500)
     repo = await openIndexedDbRepo({
       deviceId: id,
       // Testmodus: eigene Datenbank, die echte bleibt unberührt.
@@ -161,8 +175,10 @@ async function start() {
         addBanner('Die App wurde in einem anderen Tab aktualisiert. Bitte diese Seite neu laden, sonst werden Eingaben hier nicht gespeichert.')
         toast('Neue Version der App ist da.', { label: 'Neu laden', run: () => location.reload() }, 600_000)
       },
-      onBlocked: () => addBanner('Die App ist noch in einem anderen Tab oder Fenster mit einer älteren Version offen. Bitte dort schließen – danach startet sie hier von selbst.', 'info'),
+      onBlocked: showWait,
     })
+    clearTimeout(waitTimer)
+    wait.banner?.remove()
   } catch {
     persistent = false
     repo = createMemoryRepo({ deviceId: id })
@@ -264,6 +280,9 @@ async function start() {
   new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme)
   await render(app)
+  // Startschutz (js/boot-guard.js) Bescheid geben: läuft.
+  ;/** @type {any} */ (window).__rechnungReady = true
+  document.querySelector('.boot-guard')?.remove()
   if (!app.data.app?.askedTaxMode && app.data.company.taxPeriods.every((p) => p.mode === 'small')) askTaxMode(app)
 }
 
