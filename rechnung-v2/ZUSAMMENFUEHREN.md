@@ -78,7 +78,8 @@ Test-Job `rechnung-v2` in `tests.yml`, Abschnitt in `CLAUDE.md`.
    GiroCode auf einer neuen Rechnung mit der eigenen Banking-App scannen:
    Empfänger, IBAN, Betrag und Verwendungszweck richtig? (Nicht überweisen.)
    Teilen per WhatsApp und per Mail: kommt der Begleittext mit? Sonst aus der
-   Zwischenablage einfügen. Büro → überfällige Rechnung → „Erinnerung schicken“
+   Zwischenablage einfügen. Gefahrlos im Testmodus (`…/rechnung/?test`,
+   Einstellungen → Über die App → Testmodus öffnen): Büro → überfällige Rechnung → „Erinnerung schicken“
    → Vermerk „Erinnert am …“, Rückgängig. Android: Vibrieren beim Speichern
    (Einstellungen → Darstellung → Vibrieren an/aus).
    Einstellungen: Ampel oben antippen → springt ins Feld; Hell/Dunkel/Wie das

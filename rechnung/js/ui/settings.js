@@ -18,6 +18,8 @@ import { debounce, textField } from './form-fields.js'
 import { icon } from './icons.js'
 import { isInstalled, isIos } from './install-hint.js'
 import { routeHash } from './router.js'
+import { isTestMode } from '../test-mode.js'
+import { confirmReset, enterTestModeHref, leaveTestModeHref } from './test-mode-ui.js'
 
 /** @typedef {import('./app-state.js').AppState} AppState */
 /** @typedef {import('./router.js').Route} Route */
@@ -31,7 +33,7 @@ export const SECTIONS = [
   ['texte', 'Texte', 'auf der Rechnung, beim Teilen, Erinnerung'],
   ['darstellung', 'Darstellung', 'Hell, Dunkel, Vibrieren'],
   ['daten', 'Daten und Sicherung', 'Sicherung, Speicher, Installation'],
-  ['info', 'Über die App', 'Version, Updates, Datenschutz, Lizenzen'],
+  ['info', 'Über die App', 'Version, Updates, Testmodus, Lizenzen'],
 ]
 
 /** Lizenzen der eingebundenen Bausteine (Dateien liegen neben der App). */
@@ -270,6 +272,17 @@ export function settingsBody(app, opts = {}) {
           : 'Tipp: Im Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ – dann startet sie wie eine App und läuft ohne Netz.')),
     group('info',
       el('p', {}, 'Version ', version),
+      isTestMode()
+        ? el('div', { class: 'set-test stack' },
+            el('b', {}, 'Du bist im Testmodus.'),
+            el('span', { class: 'muted' }, 'Eigene Testdaten, deine echten Daten bleiben unberührt.'),
+            el('div', { class: 'row' },
+              el('button', { class: 'btn small', type: 'button', onclick: () => confirmReset(app, app.data.app?.deviceId ?? 'test') }, 'Testdaten zurücksetzen'),
+              el('a', { class: 'btn small', href: leaveTestModeHref() }, 'Testmodus beenden')))
+        : el('div', { class: 'set-test stack' },
+            el('b', {}, 'Testmodus'),
+            el('span', { class: 'muted' }, 'Die App mit Testdaten zum gefahrlosen Ausprobieren – Rechnungen erstellen, stornieren, Zahlungserinnerung, Sicherung. Eigene Datenbank: echte Daten und Rechnungsnummern bleiben unberührt. Test-PDFs tragen ein Wasserzeichen.'),
+            el('a', { class: 'btn small', href: enterTestModeHref() }, 'Testmodus öffnen')),
       el('div', { class: 'row' }, el('button', { class: 'btn small', type: 'button', onclick: checkUpdate }, 'Nach Update suchen'), updateNote),
       el('p', { class: 'muted' }, 'Alle Daten bleiben auf diesem Gerät. Es gibt kein Konto und keinen Server; Sicherungen sind verschlüsselt und liegen dort, wo du sie ablegst.'),
       el('h3', {}, 'Lizenzen'),

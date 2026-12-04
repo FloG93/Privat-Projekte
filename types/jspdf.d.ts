@@ -16,7 +16,10 @@ interface JsPdfDoc {
   setDrawColor(r: number, g: number, b: number): JsPdfDoc
   setFillColor(r: number, g: number, b: number): JsPdfDoc
   setLineWidth(width: number): JsPdfDoc
-  text(text: string | string[], x: number, y: number, options?: { align?: 'left' | 'right' | 'center' }): JsPdfDoc
+  text(text: string | string[], x: number, y: number, options?: { align?: 'left' | 'right' | 'center'; angle?: number }): JsPdfDoc
+  /** Deckkraft (Erweiterung „GState“); im Testmodus fürs Wasserzeichen. */
+  GState?: new (options: { opacity?: number }) => unknown
+  setGState?(state: unknown): JsPdfDoc
   line(x1: number, y1: number, x2: number, y2: number): JsPdfDoc
   rect(x: number, y: number, w: number, h: number, style?: 'F' | 'S' | 'FD'): JsPdfDoc
   addPage(): JsPdfDoc

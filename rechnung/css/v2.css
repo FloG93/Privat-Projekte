@@ -866,3 +866,53 @@ input[aria-invalid='true'] {
     white-space: nowrap;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Testmodus (js/ui/test-mode-ui.js): Streifen oben, unübersehbar.
+ * ------------------------------------------------------------------------- */
+
+.test-band {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: calc(6px + env(safe-area-inset-top)) 16px 6px;
+  background: repeating-linear-gradient(-45deg, #f59e0b 0 14px, #fbbf24 14px 28px);
+  color: #1c1300;
+  font: 600 14px var(--font-ui, system-ui, sans-serif);
+}
+
+.test-band-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.test-band button,
+.test-band a {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 99px;
+  background: #1c1300;
+  color: #fff7e0;
+  font: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.set-test {
+  padding: var(--s3);
+  border-radius: var(--r-ctrl);
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+
+.set-test .muted {
+  color: inherit;
+}

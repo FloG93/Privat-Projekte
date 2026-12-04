@@ -5,6 +5,7 @@
 
 import { base64ToBytes } from '../crypto.js'
 import { downloadBlob } from './dom.js'
+import { TEST_TEXT_PREFIX, isTestMode, testFileName } from '../test-mode.js'
 
 /** @typedef {import('../model.js').Invoice} Invoice */
 
@@ -37,6 +38,11 @@ export function pdfFileName(invoice) {
  * @returns {Promise<'shared' | 'downloaded' | 'cancelled'>}
  */
 export async function shareFile(blob, fileName, text) {
+  // Testmodus: Datei und Text deutlich als TEST markieren.
+  if (isTestMode()) {
+    fileName = testFileName(fileName, true)
+    if (text) text = TEST_TEXT_PREFIX + text
+  }
   const file = new File([blob], fileName, { type: blob.type })
   // Beides im selben Tipp anstoßen, bevor irgendetwas abgewartet wird.
   const copied = text ? copyText(text) : Promise.resolve(false)

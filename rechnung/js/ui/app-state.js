@@ -75,11 +75,11 @@ export async function loadData(repo) {
  * `onError` erfährt von jedem gescheiterten Schreibvorgang (Speicher voll,
  * Datenbank-Verbindung gekappt), damit die Oberfläche ihn deutlich zeigt –
  * sonst hielte man auf der Baustelle eine Position für gespeichert, die fehlt.
- * @param {{ repo: Repo, persistent: boolean, redraw: () => void, notify: AppState['notify'], afterSave?: () => Promise<void>, onError?: (error: unknown) => void }} opts
+ * @param {{ repo: Repo, persistent: boolean, redraw: () => void, notify: AppState['notify'], afterSave?: () => Promise<void>, onError?: (error: unknown) => void, channelName?: string }} opts `channelName`: eigener Tab-Abgleich (Testmodus)
  * @returns {Promise<AppState>}
  */
-export async function createAppState({ repo, persistent, redraw, notify, afterSave, onError }) {
-  const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('rechnung')
+export async function createAppState({ repo, persistent, redraw, notify, afterSave, onError, channelName = 'rechnung' }) {
+  const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(channelName)
   /** @type {AppState} */
   const app = {
     repo,

@@ -17,6 +17,8 @@ import { showInstallHint, updateOfflineStatus } from './ui/install-hint.js'
 import { bottomNav } from './ui/bottom-nav.js'
 import { parseRoute, routeHash } from './ui/router.js'
 import { viewFor } from './ui/views.js'
+import { TEST_CHANNEL, TEST_DB, isTestMode } from './test-mode.js'
+import { seedTestData, showTestBand } from './ui/test-mode-ui.js'
 
 /** @typedef {import('./ui/app-state.js').AppState} AppState */
 
@@ -145,12 +147,15 @@ function askTaxMode(app) {
 
 async function start() {
   const id = deviceId()
+  const test = isTestMode()
   let persistent = true
   /** @type {import('./repo.js').Repo} */
   let repo
   try {
     repo = await openIndexedDbRepo({
       deviceId: id,
+      // Testmodus: eigene Datenbank, die echte bleibt unberührt.
+      ...(test ? { dbName: TEST_DB } : {}),
       // Ein neuerer Tab will die Datenbank aktualisieren: hier freigeben und neu laden lassen.
       onOutdated: () => {
         addBanner('Die App wurde in einem anderen Tab aktualisiert. Bitte diese Seite neu laden, sonst werden Eingaben hier nicht gespeichert.')
@@ -192,9 +197,14 @@ async function start() {
       if (error instanceof ImmutableError || error instanceof NumberTakenError) return
       reportSaveError(error)
     },
+    ...(test ? { channelName: TEST_CHANNEL } : {}),
   })
+  if (test) showTestBand(app, id)
   // Alles, was sonst unbemerkt scheitern würde, wenigstens melden.
   addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason
+    // Abgebrochenes Zeichnen der PDF-Vorschau (beim Schließen) ist gewollt.
+    if (reason instanceof Error && /Cancel|Abort|destroyed/i.test(`${reason.name} ${reason.message}`)) return
     if (event.reason instanceof ImmutableError || event.reason instanceof NumberTakenError) {
       toast(event.reason.message)
       return
@@ -202,7 +212,10 @@ async function start() {
     reportSaveError(event.reason)
   })
 
-  if (!app.data.app) {
+  if (!app.data.app && test) {
+    // Erster Start im Testmodus: Testdaten statt Übernahme alter Daten.
+    await seedTestData(app, id)
+  } else if (!app.data.app) {
     const legacy = readLegacy('rechnung.v1')
     if (legacy !== null) {
       try {
@@ -238,7 +251,7 @@ async function start() {
     void navigator.serviceWorker.ready.then(() => updateOfflineStatus(pill))
   }
   void updateOfflineStatus(pill)
-  showInstallHint(app, bannerBox)
+  if (!test) showInstallHint(app, bannerBox)
 
   if (!location.hash) history.replaceState(null, '', routeHash({ area: 'baustelle', screen: 'start', params: {} }))
   window.addEventListener('hashchange', () => {
@@ -253,15 +266,6 @@ async function start() {
   await render(app)
   if (!app.data.app?.askedTaxMode && app.data.company.taxPeriods.every((p) => p.mode === 'small')) askTaxMode(app)
 }
-
-// Fehler, die sonst still in der Konsole landen, sichtbar machen – man soll
-// merken, wenn ein Knopf nichts getan hat.
-window.addEventListener('unhandledrejection', (event) => {
-  const reason = event.reason
-  // Abgebrochenes Zeichnen der PDF-Vorschau (beim Schließen) ist gewollt.
-  if (reason instanceof Error && /Cancel|Abort|destroyed/i.test(`${reason.name} ${reason.message}`)) return
-  toast(`Das hat nicht geklappt: ${reason instanceof Error ? reason.message : String(reason)}`)
-})
 
 start().catch((error) => {
   addBanner(`Die App konnte nicht starten: ${error instanceof Error ? error.message : String(error)}`)
