@@ -48,11 +48,26 @@
     location.reload()
   }
 
+  /**
+   * Hat während des misslungenen Starts ein neuer Service Worker übernommen,
+   * lag es vermutlich an den alten Dateien: dann gleich neu laden, statt die
+   * Meldung stehen zu lassen. Kein Kreislauf: Der Wechsel kommt nur einmal je
+   * neuer Version, und ohne Wechsel bleibt die Meldung stehen.
+   */
+  var updated = false
+  /** Die Meldung „startet gerade nicht“ steht (nicht die für zu alte Browser). */
+  var failed = false
+
   function show() {
     if (shown || /** @type {any} */ (window).__rechnungReady) return
     var main = document.getElementById('app')
     if (!main) return
     shown = true
+    if (updated) {
+      reload()
+      return
+    }
+    failed = true
     var box = document.createElement('div')
     box.className = 'boot-guard card'
     box.setAttribute('role', 'alert')
@@ -98,6 +113,13 @@
         '<p>Danach die App einfach wieder öffnen.</p>'
       main.prepend(old)
     }
+  }
+
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      updated = true
+      if (failed && !(/** @type {any} */ (window).__rechnungReady)) reload()
+    })
   }
 
   setTimeout(show, 6000)

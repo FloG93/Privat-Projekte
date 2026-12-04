@@ -7,7 +7,7 @@
 // Worker ein eigenes Präfix, beantwortet nur seine eigenen Dateien (SHELL) und
 // löscht beim Aktivieren nur eigene Altstände.
 const CACHE_PREFIX = 'pp-bodennivel-';
-const CACHE = CACHE_PREFIX + 'v3';
+const CACHE = CACHE_PREFIX + 'v4';
 const ASSETS = [
   './',
   './index.html',
@@ -71,7 +71,8 @@ self.addEventListener('activate', (e) => {
 });
 
 // Cache zuerst, im Hintergrund aktualisieren: Die App bleibt auf der Baustelle
-// ohne Netz benutzbar.
+// ohne Netz benutzbar. Nur im EIGENEN Cache suchen: `caches.match()` fände auch
+// Dateien aus `shared/` im Cache der Rechnung-App, womöglich in anderem Stand.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
@@ -79,7 +80,7 @@ self.addEventListener('fetch', (e) => {
   if (!SHELL.has(url.pathname)) return; // Fremdes im Scope unangetastet lassen
 
   e.respondWith(
-    caches.match(e.request).then((cached) => {
+    caches.open(CACHE).then((c) => c.match(e.request)).then((cached) => {
       const network = fetch(e.request).then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
