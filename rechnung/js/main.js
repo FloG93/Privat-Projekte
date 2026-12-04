@@ -86,7 +86,7 @@ function readLegacy(key) {
  * @param {string} area
  */
 function applyTokens(area) {
-  document.body.dataset['rt'] = `${area === 'buero' ? 'bu' : 'bs'}-${currentTheme() === 'dark' ? 'dunkel' : 'hell'}`
+  document.body.dataset['rt'] = `${area === 'baustelle' ? 'bs' : 'bu'}-${currentTheme() === 'dark' ? 'dunkel' : 'hell'}`
 }
 
 let renderToken = 0
@@ -96,10 +96,11 @@ async function render(app) {
   const route = parseRoute(location.hash)
   document.documentElement.dataset['area'] = route.area
   applyTokens(route.area)
-  document.documentElement.dataset['backupDue'] = String(reminderState(app.data.app?.lastBackupAt ?? null, todayISO()) !== 'ok')
+  document.documentElement.dataset['backupDue'] = String(reminderState(app.data.app?.lastBackupAt ?? null, todayISO(), app.data.app?.backupEveryDays) !== 'ok')
   nav.replaceChildren(
     el('a', { href: '#/baustelle', ...(route.area === 'baustelle' ? { 'aria-current': 'page' } : {}) }, 'Baustelle'),
     el('a', { href: '#/buero', ...(route.area === 'buero' ? { 'aria-current': 'page' } : {}) }, 'Büro'),
+    el('a', { href: '#/einstellungen', ...(route.area === 'einstellungen' ? { 'aria-current': 'page' } : {}) }, 'Einstellungen'),
   )
   bottom.replaceChildren(bottomNav(app, route))
   try {
@@ -137,7 +138,7 @@ function askTaxMode(app) {
       el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Ab Leistungsdatum'), date),
       el('button', { class: 'btn primary big', type: 'button', onclick: () => finish(true) }, 'Ja, ab diesem Datum'),
       el('button', { class: 'btn big', type: 'button', onclick: () => finish(false) }, 'Nein, weiter als Kleinunternehmer'),
-      el('p', { class: 'muted' }, 'Lässt sich jederzeit unter Büro → Stammdaten → Firma ändern.'),
+      el('p', { class: 'muted' }, 'Lässt sich jederzeit unter Einstellungen → Rechnung ändern.'),
     ),
   )
 }

@@ -170,17 +170,23 @@ export function backupFileName(todayISO) {
   return `rechnung-sicherung-${todayISO}.rsich`
 }
 
+/** Wählbare Abstände der Sicherungs-Erinnerung (Tage); Vorgabe 7. */
+export const BACKUP_INTERVALS = /** @type {const} */ ([7, 14, 30])
+
 /**
- * Wie dringend ist eine neue Sicherung?
+ * Wie dringend ist eine neue Sicherung? Fällig nach `everyDays`, überfällig
+ * nach dem Doppelten.
  * @param {string | null} lastBackupISO Zeitpunkt oder Datum der letzten Sicherung
  * @param {string} todayISO
+ * @param {number} [everyDays] Abstand aus den Einstellungen
  * @returns {'ok' | 'due' | 'overdue'}
  */
-export function reminderState(lastBackupISO, todayISO) {
+export function reminderState(lastBackupISO, todayISO, everyDays = 7) {
   if (!lastBackupISO) return 'overdue'
+  const every = BACKUP_INTERVALS.includes(/** @type {any} */ (everyDays)) ? everyDays : 7
   const days = Math.round((Date.parse(todayISO.slice(0, 10)) - Date.parse(lastBackupISO.slice(0, 10))) / 86_400_000)
-  if (days >= 14) return 'overdue'
-  if (days >= 7) return 'due'
+  if (days >= every * 2) return 'overdue'
+  if (days >= every) return 'due'
   return 'ok'
 }
 

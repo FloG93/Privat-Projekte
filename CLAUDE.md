@@ -114,6 +114,9 @@ importieren. Übernahme und Prüfliste: `rechnung-v2/ZUSAMMENFUEHREN.md`.
 
 ## Rechnung (`rechnung/`)
 
+Einstellungen (`js/ui/settings.js`, `#/einstellungen`, auf der Baustelle als
+Blatt) sammeln alles, was es nur einmal gibt (Firma, Rechnung, Texte,
+Darstellung, Sicherung, Über die App); Stammdaten = Kunden und Tätigkeiten.
 E-Rechnung (XRechnung/ZUGFeRD) ist **nicht** eingebaut; Vorbereitung und
 Datenlücken: `rechnung/E-RECHNUNG.md`. Neue Speicher in `repo.js` → `DB_VERSION`
 hochzählen und in `backup.js` (Export, Zwischenstand, Einspielen) aufnehmen.

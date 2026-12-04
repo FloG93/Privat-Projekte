@@ -30,6 +30,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {string} [lastSnapshotAt]
  * @property {string} [installHintDismissedAt]
  * @property {boolean} [haptics] kurz vibrieren beim Speichern (Android), Vorgabe an
+ * @property {number} [backupEveryDays] Sicherungs-Erinnerung alle 7, 14 oder 30 Tage, Vorgabe 7
  */
 /**
  * @typedef {object} Data

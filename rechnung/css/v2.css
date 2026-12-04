@@ -65,7 +65,7 @@ body[data-rt] textarea {
 
 .rz-nav {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   padding: 8px 12px 6px;
 }
@@ -676,4 +676,193 @@ input[aria-invalid='true'] {
 /* Büro → Rechnungen: Hinweis „Erinnert am …“ unter dem Status. */
 .reminder-note {
   font-size: var(--fs-sm);
+}
+
+/* ---------------------------------------------------------------------------
+ * Einstellungen (js/ui/settings.js): Ampel oben, darunter aufklappbare Gruppen.
+ * ------------------------------------------------------------------------- */
+
+.settings {
+  max-width: 760px;
+}
+
+.set-ampel {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s4);
+  border-radius: var(--r-card);
+  border: var(--bw) solid var(--line);
+  background: var(--surface);
+}
+
+.set-ampel.ok {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+  border-color: transparent;
+}
+
+.set-ampel.bad {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  border-color: transparent;
+}
+
+.set-ampel.warn {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+  border-color: transparent;
+}
+
+.set-ampel ul {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-issue {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s1) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.set-issue > svg:last-child {
+  margin-left: auto;
+  flex: none;
+}
+
+.set-light {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.set-group {
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.set-group > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--tap);
+  padding: var(--s3) var(--s4);
+  cursor: pointer;
+  list-style: none;
+}
+
+.set-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.set-group > summary > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.set-group > summary small {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.set-group > summary > svg {
+  flex: none;
+  transition: transform var(--dur) var(--ease);
+}
+
+.set-group[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.set-body {
+  padding: 0 var(--s4) var(--s4);
+}
+
+.set-body h3 {
+  margin: var(--s3) 0 0;
+  font-size: var(--fs);
+}
+
+.set-due {
+  color: var(--danger);
+}
+
+.set-licenses {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+/* Vier Punkte in der Leiste: auf sehr schmalen Handys etwas kleiner. */
+@media (max-width: 360px) {
+  .rz-nav a,
+  .rz-nav button {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-group > summary > svg {
+    transition: none;
+  }
+}
+
+.set-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.set-sheet-head h2 {
+  margin: 0;
+}
+
+.set-sheet-head .pv-close {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 var(--s5);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--tile);
+  color: var(--text);
+  font: 700 var(--fs-sm) var(--font-ui);
+}
+
+/* Schmale Handys (bis 400 px, also auch iPhones): kurze Beschriftung („Daten“, „Optionen“). */
+@media (max-width: 400px) {
+  .nav-label::after {
+    content: attr(data-short);
+  }
+
+  .nav-label .nav-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }

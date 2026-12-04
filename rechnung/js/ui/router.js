@@ -4,7 +4,7 @@
  * verlassen, und ein Neuladen an derselben Stelle weitermacht.
  */
 
-/** @typedef {'baustelle' | 'buero'} Area */
+/** @typedef {'baustelle' | 'buero' | 'einstellungen'} Area */
 /** @typedef {{ area: Area, screen: string, params: Record<string, string> }} Route */
 
 /** @type {readonly { area: Area, screen: string, parts: string[] }[]} */
@@ -25,9 +25,11 @@ export const ROUTES = [
   { area: 'buero', screen: 'statistik', parts: ['statistik'] },
   { area: 'buero', screen: 'stammdaten', parts: ['stammdaten', ':tab'] },
   { area: 'buero', screen: 'sicherung', parts: ['sicherung'] },
+  { area: 'einstellungen', screen: 'start', parts: [] },
+  { area: 'einstellungen', screen: 'gruppe', parts: [':section'] },
 ]
 
-const MASTER_TABS = ['firma', 'kunden', 'taetigkeiten']
+const MASTER_TABS = ['kunden', 'taetigkeiten']
 /** @type {Route} */
 const START = { area: 'baustelle', screen: 'start', params: {} }
 
@@ -39,8 +41,10 @@ export function parseRoute(hash) {
   const segments = hash.replace(/^#\/?/, '').split('/').filter((s) => s !== '').map((s) => decodeURIComponent(s))
   const [area, ...rest] = segments
   if (area === 'buero' && rest.length === 0) return { area: 'buero', screen: 'rechnungen', params: {} }
+  // Alte Adresse (Lesezeichen): die Firmenangaben stehen jetzt in den Einstellungen.
+  if (area === 'buero' && rest[0] === 'stammdaten' && rest[1] === 'firma') return { area: 'einstellungen', screen: 'gruppe', params: { section: 'firma' } }
   if (area === 'buero' && rest[0] === 'stammdaten' && (rest.length === 1 || !MASTER_TABS.includes(rest[1] ?? ''))) {
-    return { area: 'buero', screen: 'stammdaten', params: { tab: 'firma' } }
+    return { area: 'buero', screen: 'stammdaten', params: { tab: 'kunden' } }
   }
   for (const route of ROUTES) {
     if (route.area !== area || route.parts.length !== rest.length) continue

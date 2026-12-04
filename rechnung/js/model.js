@@ -389,9 +389,9 @@ export function validateIssue(invoice, ctx) {
   const errors = []
   if (invoice.status !== 'open') errors.push('Diese Rechnung ist schon erstellt.')
   const missing = companyMissing(company)
-  if (missing.length > 0) errors.push(`Unter „Stammdaten“ fehlen noch Angaben zu dir: ${missing.join(', ')}.`)
+  if (missing.length > 0) errors.push(`Unter „Einstellungen → Meine Firma“ fehlen noch Angaben zu dir: ${missing.join(', ')}.`)
   if (company.iban.trim() !== '' && !isValidIban(company.iban)) {
-    errors.push('Die IBAN unter „Stammdaten“ ist ungültig (Tippfehler?). Bitte prüfen, bevor sie auf der Rechnung steht.')
+    errors.push('Die IBAN unter „Einstellungen → Meine Firma“ ist ungültig (Tippfehler?). Bitte prüfen, bevor sie auf der Rechnung steht.')
   }
   if (!customer) errors.push('Der Kunde dieser Rechnung fehlt.')
   else if (customer.name.trim() === '' || customer.street.trim() === '' || customer.city.trim() === '') {

@@ -15,6 +15,7 @@ import { renderOfficeInvoices } from './buero/invoices.js'
 import { renderOfficeMaster } from './buero/master.js'
 import { renderOfficeStats } from './buero/stats.js'
 import { el } from './dom.js'
+import { renderSettings } from './settings.js'
 
 /** @typedef {import('./app-state.js').AppState} AppState */
 /** @typedef {import('./router.js').Route} Route */
@@ -47,6 +48,8 @@ export const VIEWS = {
   'buero/statistik': (app) => renderOfficeStats(app),
   'buero/stammdaten': (app, route) => renderOfficeMaster(app, route),
   'buero/sicherung': (app) => renderOfficeBackup(app),
+  'einstellungen/start': (app, route) => renderSettings(app, route),
+  'einstellungen/gruppe': (app, route) => renderSettings(app, route),
 }
 
 setPositionEditHandler(openPositionEdit)
