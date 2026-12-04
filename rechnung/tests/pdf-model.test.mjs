@@ -103,6 +103,28 @@ describe('buildPdfModel', () => {
     assert.ok(!m.notes.some((n) => n.startsWith('Bitte überweisen')))
     assert.deepEqual(m.bank, [])
   })
+  it('GiroCode: Betrag, Empfänger und Verwendungszweck der Rechnung', () => {
+    const inv = issued(mixed())
+    const lines = buildPdfModel(inv).giroCode?.split('\n') ?? []
+    assert.equal(lines[0], 'BCD')
+    assert.equal(lines[5], 'Max Muster')
+    assert.equal(lines[6], 'DE89370400440532013000')
+    assert.equal(lines[7], `EUR${((inv.totals?.gross ?? 0) / 100).toFixed(2)}`)
+    assert.equal(lines[10], 'Rechnung 2026-001')
+  })
+  it('GiroCode entfällt: abgeschaltet, ohne IBAN, bei Storno', () => {
+    assert.equal(buildPdfModel(issued(mixed(), privat, { giroCode: false })).giroCode, null)
+    assert.equal(buildPdfModel(issued(mixed(), privat, { iban: '' })).giroCode, null)
+    const original = issued(mixed())
+    const storno = buildCancellation(original, { company, invoices: [original], issueDate: '2026-12-10' })
+    assert.equal(buildPdfModel(storno, original).giroCode, null)
+  })
+  it('GiroCode bei älteren Firmen-Kopien ohne Schalter: an', () => {
+    const inv = issued(mixed())
+    const { giroCode, ...old } = /** @type {import('../js/model.js').Company} */ (inv.company)
+    void giroCode
+    assert.ok(buildPdfModel({ ...inv, company: /** @type {any} */ (old) }).giroCode)
+  })
   it('wirft bei offener Rechnung', () => {
     assert.throws(() => buildPdfModel(newOpenInvoice('k1')), /erstellt/)
   })

@@ -6,6 +6,7 @@
 
 import { lineCents } from './calc.js'
 import { daysText, formatDate, formatHours, formatIban, formatMoney } from './format.js'
+import { epcPayload } from './girocode.js'
 import { dueDate, serviceRange } from './model.js'
 
 /** @typedef {import('./model.js').Invoice} Invoice */
@@ -20,6 +21,7 @@ import { dueDate, serviceRange } from './model.js'
  * @property {string[]} boxes umrahmte Hinweise (§ 35a)
  * @property {string[]} notes Fließtext unter den Summen, in dieser Reihenfolge
  * @property {[string, string][]} bank Bankverbindung, leer bei Storno oder ohne IBAN
+ * @property {string | null} giroCode Inhalt des GiroCodes (QR zum Bezahlen), null = keiner
  * @property {boolean} isCancellation
  */
 
@@ -134,9 +136,14 @@ export function buildPdfModel(invoice, original) {
       ]
     : []
 
+  // Ältere Firmen-Kopien kennen den Schalter nicht: dort gilt die Vorgabe (an).
+  const giroCode = hasBank && company.giroCode !== false
+    ? epcPayload({ name: company.name, iban: company.iban, bic: company.bic, cents: totals.gross, reference: `Rechnung ${invoice.number}` })
+    : null
+
   const title = isCancellation
     ? `Stornorechnung Nr. ${invoice.number} zu Rechnung ${original?.number ?? ''} vom ${formatDate(original?.date ?? '')}`
     : `Rechnung Nr. ${invoice.number}`
 
-  return { title, info, groups, totals: totalLines, boxes, notes, bank, isCancellation }
+  return { title, info, groups, totals: totalLines, boxes, notes, bank, giroCode, isCancellation }
 }

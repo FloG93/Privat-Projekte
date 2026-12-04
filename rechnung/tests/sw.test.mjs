@@ -37,7 +37,7 @@ describe('Service Worker', () => {
 
   it('die PDF-Schriften, jsPDF und die PDF-Vorschau sind offline verfügbar', () => {
     const assets = new Set(readAssets())
-    for (const file of ['./vendor/fonts/NotoSans-Regular.ttf', './vendor/fonts/NotoSans-Bold.ttf', './vendor/jspdf/jspdf.umd.min.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs']) {
+    for (const file of ['./vendor/fonts/NotoSans-Regular.ttf', './vendor/fonts/NotoSans-Bold.ttf', './vendor/jspdf/jspdf.umd.min.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/qrcode/qrcode-generator.js']) {
       assert.ok(assets.has(file), `${file} fehlt`)
     }
   })
