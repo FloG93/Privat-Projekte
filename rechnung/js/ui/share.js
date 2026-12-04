@@ -44,6 +44,36 @@ export async function shareFile(blob, fileName, text) {
 }
 
 /**
+ * Speichert eine Datei auf dem Gerät statt sie zu teilen – für alle, deren
+ * Teilen-Menü keinen Dateimanager anbietet. Wo der Browser einen
+ * Speichern-Dialog kann (`showSaveFilePicker`), wählt man den Ort selbst
+ * (auch Ordner von Synology Drive o. Ä.); sonst landet die Datei im
+ * Download-Ordner.
+ * @param {Blob} blob
+ * @param {string} fileName
+ * @returns {Promise<'saved' | 'downloaded' | 'cancelled'>}
+ */
+export async function saveFile(blob, fileName) {
+  if (isTestMode()) fileName = testFileName(fileName, true)
+  /** @type {((o: { suggestedName: string }) => Promise<{ createWritable: () => Promise<{ write: (b: Blob) => Promise<void>, close: () => Promise<void> }> }>) | undefined} */
+  const picker = /** @type {any} */ (window).showSaveFilePicker
+  if (typeof picker === 'function') {
+    try {
+      const handle = await picker({ suggestedName: fileName })
+      const out = await handle.createWritable()
+      await out.write(blob)
+      await out.close()
+      return 'saved'
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return 'cancelled'
+      // Sonst (z. B. Tipp zu lange her): herunterladen.
+    }
+  }
+  downloadBlob(blob, fileName)
+  return 'downloaded'
+}
+
+/**
  * Teilt mehrere Dateien auf einmal (z. B. PDFs in einen Drive-Ordner). Wie
  * `shareFile` direkt aus dem Tipp heraus aufrufen. Kann der Browser das
  * nicht, wird jede Datei einzeln heruntergeladen.

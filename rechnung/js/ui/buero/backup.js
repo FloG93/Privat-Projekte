@@ -9,7 +9,7 @@ import { WrongPasswordError, encryptJson } from '../../crypto.js'
 import { formatDate, localDate, todayISO } from '../../format.js'
 import { compact, el, once, openSheet } from '../dom.js'
 import { restoreLegacy } from '../import-legacy.js'
-import { shareFile } from '../share.js'
+import { saveFile, shareFile } from '../share.js'
 import { officeTabs } from './common.js'
 import { archiveInvoices, archiveYears, buildArchive } from '../../archive.js'
 import { fileChange, unfiledInvoices } from '../../filing.js'
@@ -69,7 +69,8 @@ export async function renderOfficeBackup(app) {
   const checkPw = el('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Passwort der Sicherung' })
   const checkStatus = el('div', { 'aria-live': 'polite' })
 
-  const create = once(async () => {
+  /** @param {'share' | 'save'} how */
+  const create = async (how) => {
     if (pw1.value.length < 8) {
       createStatus.textContent = 'Bitte ein Passwort mit mindestens 8 Zeichen wählen.'
       return
@@ -81,17 +82,23 @@ export async function renderOfficeBackup(app) {
     createStatus.textContent = 'Wird verschlüsselt …'
     try {
       const envelope = await encryptJson(await exportAll(app.repo), pw1.value)
-      // Als Text teilen: nur so bietet Android das Teilen-Menü (Drive) an.
-      const result = await shareFile(new Blob([JSON.stringify(envelope)], { type: 'text/plain' }), backupFileName(todayISO()))
+      // Als Text: nur so bietet Android das Teilen-Menü (Drive) an.
+      const blob = new Blob([JSON.stringify(envelope)], { type: 'text/plain' })
+      const name = backupFileName(todayISO())
+      const result = how === 'share' ? await shareFile(blob, name) : await saveFile(blob, name)
       if (result === 'cancelled') {
         createStatus.textContent = 'Abgebrochen – es wurde nichts gesichert.'
         return
       }
       await app.save([{ store: 'settings', op: 'put', record: { ...app.data.app, id: 'app', lastBackupAt: new Date().toISOString() } }])
+      if (result === 'downloaded') app.notify(`Gespeichert im Download-Ordner: ${name}. Gegen Handyverlust die Datei noch aufs NAS, in Drive oder auf einen USB-Stick kopieren.`)
+      else if (result === 'saved') app.notify('Sicherung gespeichert.')
     } catch (error) {
       createStatus.textContent = `Sicherung fehlgeschlagen: ${message(error)}`
     }
-  })
+  }
+  const createShared = once(() => create('share'))
+  const createSaved = once(() => create('save'))
 
   /** @param {boolean} apply */
   const readAndMaybeApply = async (apply) => {
@@ -181,9 +188,10 @@ export async function renderOfficeBackup(app) {
       el('div', { class: `banner-line ${reminder.state}` }, reminder.text),
       el('p', { class: 'muted' }, 'Enthält alles: Stammdaten, Rechnungen, Zahlungen und alle PDFs. Ohne Passwort lässt sie sich nicht öffnen – auch nicht von dir. Passwort sicher aufbewahren.'),
       el('div', { class: 'fields' }, el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Passwort'), pw1), el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Passwort wiederholen'), pw2)),
-      el('button', { class: 'btn primary', type: 'button', onclick: create }, 'Sicherung erstellen und teilen'),
+      el('button', { class: 'btn primary', type: 'button', onclick: createShared }, 'Sicherung erstellen und teilen'),
+      el('button', { class: 'btn', type: 'button', onclick: createSaved }, 'Sicherung auf dem Handy speichern'),
       createStatus,
-      el('small', {}, 'Im Teilen-Menü Google Drive (o. Ä.) wählen – nicht nur aufs Handy speichern. Die Datei endet auf .rsich.txt, ist aber verschlüsselt.')),
+      el('small', {}, '„Teilen“: im Menü Google Drive, Synology Drive o. Ä. wählen. „Auf dem Handy speichern“: die Datei landet im Download-Ordner – von dort mit dem Dateimanager aufs NAS oder einen USB-Stick kopieren, sonst ist sie mit dem Handy weg. Die Datei endet auf .rsich.txt, ist aber verschlüsselt.')),
     el('div', { class: 'card stack' },
       el('h2', {}, 'Sicherung prüfen oder einspielen'),
       el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Passwort der Sicherung'), checkPw),
