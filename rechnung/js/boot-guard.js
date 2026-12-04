@@ -3,11 +3,52 @@
  * wenn die App selbst nicht startet – etwa weil der Offline-Speicher alte und
  * neue Dateien mischt oder die Datenbank von einer älteren, noch offenen
  * Version festgehalten wird. Meldet sich `main.js` nicht rechtzeitig mit
- * `window.__rechnungReady`, erscheint eine Erklärung mit zwei Auswegen.
- * Die Daten (IndexedDB) werden dabei nie angefasst.
+ * `window.__rechnungReady`, hilft er so:
+ *
+ * 1. Scheitert ein Skript eindeutig (Datei fehlt, Import passt nicht) und kommt
+ *    die App aus dem Offline-Speicher, repariert er ihn einmal selbst – aber
+ *    nur mit Netz, sonst stünde man auf der Baustelle ganz ohne App da.
+ * 2. Sonst erscheint eine Erklärung mit zwei Auswegen und den technischen
+ *    Angaben (Ursache, Offline-Stand), damit ein Bildschirmfoto reicht.
+ *
+ * Jeder Fehlstart wird in `localStorage` notiert (die letzten fünf) und steht
+ * unter Einstellungen → Über die App. Die Daten (IndexedDB) werden nie angefasst.
  */
 ;(function () {
+  var PROBLEMS_KEY = 'rechnung.start-problems'
+  var REPAIRED_KEY = 'rechnung.auto-repair-at'
+  /** Nach einer Selbstreparatur so lange keine zweite – kein Kreislauf. */
+  var REPAIR_PAUSE_MS = 120000
+
   var shown = false
+  /** Erste eindeutige Ursache (Skript- oder Importfehler); leer = nur zu langsam. */
+  var reason = ''
+  /**
+   * Hat während des misslungenen Starts ein neuer Service Worker übernommen,
+   * lag es vermutlich an den alten Dateien: dann gleich neu laden, statt die
+   * Meldung stehen zu lassen. Kein Kreislauf: Der Wechsel kommt nur einmal je
+   * neuer Version, und ohne Wechsel bleibt die Meldung stehen.
+   */
+  var updated = false
+  /** Die Meldung „startet gerade nicht“ steht (nicht die für zu alte Browser). */
+  var failed = false
+
+  function ready() {
+    return Boolean(/** @type {any} */ (window).__rechnungReady)
+  }
+
+  function controlled() {
+    return Boolean(navigator.serviceWorker && navigator.serviceWorker.controller)
+  }
+
+  function reload() {
+    location.reload()
+  }
+
+  /** Ist der Server erreichbar? (sw.js geht nie über den Offline-Speicher.) @returns {Promise<boolean>} */
+  function reachable() {
+    return fetch('sw.js', { cache: 'no-store' }).then(function (res) { return res.ok }, function () { return false })
+  }
 
   /**
    * Alle Programmdateien am Browser-Zwischenspeicher vorbei neu holen; die
@@ -28,7 +69,7 @@
   }
 
   /** Offline-Dateien der App verwerfen (nicht die Daten!) und neu laden. */
-  function repair() {
+  function dropOfflineFiles() {
     /** @type {Promise<unknown>[]} */
     var jobs = [refetchAll()]
     if (window.caches) {
@@ -44,29 +85,53 @@
     Promise.all(jobs).then(reload, reload)
   }
 
-  function reload() {
-    location.reload()
+  /** @param {string} key @returns {string | null} */
+  function readStore(key) {
+    try { return localStorage.getItem(key) } catch (e) { return null }
   }
 
-  /**
-   * Hat während des misslungenen Starts ein neuer Service Worker übernommen,
-   * lag es vermutlich an den alten Dateien: dann gleich neu laden, statt die
-   * Meldung stehen zu lassen. Kein Kreislauf: Der Wechsel kommt nur einmal je
-   * neuer Version, und ohne Wechsel bleibt die Meldung stehen.
-   */
-  var updated = false
-  /** Die Meldung „startet gerade nicht“ steht (nicht die für zu alte Browser). */
-  var failed = false
+  /** @param {string} key @param {string} value */
+  function writeStore(key, value) {
+    try { localStorage.setItem(key, value) } catch (e) { /* Notizen sind nur eine Hilfe */ }
+  }
 
-  function show() {
-    if (shown || /** @type {any} */ (window).__rechnungReady) return
-    var main = document.getElementById('app')
-    if (!main) return
-    shown = true
-    if (updated) {
-      reload()
-      return
-    }
+  function recentlyRepaired() {
+    var at = Number(readStore(REPAIRED_KEY))
+    return at > 0 && Date.now() - at < REPAIR_PAUSE_MS
+  }
+
+  /** @param {string} text @param {boolean} repaired */
+  function remember(text, repaired) {
+    /** @type {{ at: string, text: string, repaired: boolean }[]} */
+    var list = []
+    try { list = JSON.parse(readStore(PROBLEMS_KEY) || '[]') } catch (e) { list = [] }
+    if (!Array.isArray(list)) list = []
+    list.push({ at: new Date().toISOString(), text: text, repaired: repaired })
+    writeStore(PROBLEMS_KEY, JSON.stringify(list.slice(-5)))
+  }
+
+  /** Technische Angaben in einer Zeile, für ein Bildschirmfoto. @returns {Promise<string>} */
+  function details() {
+    var ua = navigator.userAgent
+    var browser = /SamsungBrowser\/(\d+)/.exec(ua) ? 'Samsung Internet ' + (/SamsungBrowser\/(\d+)/.exec(ua) || [])[1]
+      : /(?:Chrome|CriOS)\/(\d+)/.exec(ua) ? 'Chrome ' + (/(?:Chrome|CriOS)\/(\d+)/.exec(ua) || [])[1]
+        : /Version\/(\d+[.\d]*).*Safari/.exec(ua) ? 'Safari ' + (/Version\/(\d+[.\d]*)/.exec(ua) || [])[1]
+          : ua.slice(0, 40)
+    var standalone = typeof window.matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches
+    var parts = [
+      'Ursache: ' + (reason || 'Start dauert über 6 Sekunden'),
+      'Offline-Betrieb: ' + (controlled() ? 'an' : 'aus'),
+      browser + (standalone ? ', installiert' : ', im Browser'),
+      location.pathname,
+    ]
+    var keys = window.caches ? caches.keys() : Promise.resolve(/** @type {string[]} */ ([]))
+    return keys.then(function (list) {
+      return parts.concat('Speicher: ' + (list.join(', ') || 'leer')).join(' · ')
+    }, function () { return parts.join(' · ') })
+  }
+
+  /** @param {HTMLElement} main @param {string} text */
+  function showMessage(main, text) {
     failed = true
     var box = document.createElement('div')
     box.className = 'boot-guard card'
@@ -85,12 +150,60 @@
     fix.type = 'button'
     fix.className = 'btn'
     fix.textContent = 'Offline-Dateien erneuern'
-    fix.onclick = repair
+    var note = document.createElement('p')
+    note.setAttribute('aria-live', 'polite')
+    fix.onclick = function () {
+      fix.disabled = true
+      note.textContent = 'Lädt …'
+      reachable().then(function (ok) {
+        if (ok) { dropOfflineFiles(); return }
+        fix.disabled = false
+        note.textContent = 'Keine Verbindung: Die Offline-Dateien lassen sich nur mit Netz erneuern. Bis dahin bleibt alles, wie es ist.'
+      })
+    }
     var row = document.createElement('div')
     row.className = 'row'
     row.append(again, fix)
-    box.append(row)
+    var tech = document.createElement('p')
+    tech.className = 'muted boot-guard-details'
+    tech.textContent = 'Technische Angaben: ' + text
+    box.append(row, note, tech)
     main.prepend(box)
+  }
+
+  function show() {
+    if (shown || ready()) return
+    var main = document.getElementById('app')
+    if (!main) return
+    shown = true
+    if (updated) {
+      reload()
+      return
+    }
+    var target = main
+    details().then(function (text) {
+      if (ready()) return
+      // Eindeutiger Fehler aus dem Offline-Speicher: einmal selbst reparieren.
+      if (reason && controlled() && !recentlyRepaired()) {
+        return reachable().then(function (ok) {
+          if (ready()) return
+          if (!ok) {
+            remember(text + ' · ohne Netz, nicht repariert', false)
+            showMessage(target, text)
+            return
+          }
+          remember(text, true)
+          writeStore(REPAIRED_KEY, String(Date.now()))
+          var busy = document.createElement('p')
+          busy.className = 'boot-guard card'
+          busy.textContent = 'Die App wird repariert …'
+          target.prepend(busy)
+          dropOfflineFiles()
+        })
+      }
+      remember(text, false)
+      showMessage(target, text)
+    })
   }
 
   /**
@@ -118,13 +231,22 @@
   if (navigator.serviceWorker) {
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       updated = true
-      if (failed && !(/** @type {any} */ (window).__rechnungReady)) reload()
+      if (failed && !ready()) reload()
     })
   }
 
   setTimeout(show, 6000)
-  // Lädt ein Skript nicht (z. B. fehlende Datei), nicht erst warten.
+  // Lädt ein Skript nicht (z. B. fehlende Datei) oder passt ein Import nicht,
+  // nicht erst warten.
   window.addEventListener('error', function (event) {
-    if (event.target instanceof HTMLScriptElement || event.error instanceof SyntaxError) setTimeout(show, 1500)
+    var target = event.target
+    var script = target instanceof HTMLScriptElement
+    if (!script && !(event.error instanceof SyntaxError)) return
+    if (!reason) {
+      reason = script
+        ? 'Datei lädt nicht: ' + ((/** @type {HTMLScriptElement} */ (target)).src || 'Skript').split('/').slice(-2).join('/')
+        : String((event.error && event.error.message) || event.message)
+    }
+    setTimeout(show, 1500)
   }, true)
 })()

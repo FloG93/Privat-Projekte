@@ -169,8 +169,12 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
   `ASSETS` eintragen (`tests/sw.test.mjs` prüft das, auch Schriften).
   Kein Aktualisieren im Hintergrund: Ein Cache-Stand ist unveränderlich, neue
   Dateien kommen nur über eine neue Version (sonst mischen sich alte und neue
-  Module). Startet die App nicht und übernimmt ein neuer Service Worker, lädt
-  `boot-guard.js` von selbst neu.
+  Module). `boot-guard.js` hilft, wenn die App nicht startet: Übernimmt ein
+  neuer Service Worker, lädt er neu; bei Skript-/Importfehler aus dem
+  Offline-Speicher repariert er ihn einmal selbst (nur mit Netz, danach 2 min
+  Pause – kein Kreislauf). Jeder Fehlstart landet mit Ursache in
+  `localStorage` (`rechnung.start-problems`) und steht unter Einstellungen →
+  Über die App – bei Problemen auf dem Handy dort ein Bildschirmfoto erbitten.
 - **Design-Tokens** (Baustelle/Büro × hell/dunkel) stehen in `rechnung-v2/tokens/tokens.json`;
   `npm run tokens` erzeugt daraus `rechnung/css/tokens.css` (nie von Hand ändern, ein
   Test prüft es). Sie liegen auf `<body data-rt=…>` (gesetzt in `main.js`), `css/v2.css`
