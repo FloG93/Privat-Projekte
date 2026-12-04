@@ -1006,6 +1006,18 @@ input[aria-invalid='true'] {
   margin-top: 12px;
 }
 
+/* Technische Angaben (Ursache, Offline-Stand) – lange Namen brechen um. */
+.boot-guard-details,
+.set-problems li {
+  overflow-wrap: anywhere;
+  font-size: 0.85em;
+}
+
+.set-problems ul {
+  margin: 8px 0;
+  padding-left: 1.2em;
+}
+
 /* Lange Namen (Kunde, Tätigkeit, Rechnungstitel) brechen um, statt aus ihrer
  * Zeile zu ragen – auch einzelne lange Wörter wie „Heckenschnitt“ auf 320 px. */
 .b-pos > *,

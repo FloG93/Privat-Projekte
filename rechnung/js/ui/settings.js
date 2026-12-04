@@ -46,6 +46,51 @@ const LICENSES = /** @type {const} */ ([
   ['Space Grotesk (Ziffern)', 'OFL-1.1', 'vendor/fonts/LICENSE-SpaceGrotesk'],
 ])
 
+/** Schlüssel, unter dem js/boot-guard.js Fehlstarts notiert (dort gleich benannt). */
+const START_PROBLEMS_KEY = 'rechnung.start-problems'
+
+/**
+ * Notierte Fehlstarts, die neuesten zuerst.
+ * @returns {{ at: string, text: string, repaired: boolean }[]}
+ */
+function startProblems() {
+  try {
+    const list = JSON.parse(localStorage.getItem(START_PROBLEMS_KEY) ?? '[]')
+    if (!Array.isArray(list)) return []
+    return list.filter((p) => p && typeof p.at === 'string' && typeof p.text === 'string').reverse()
+  } catch {
+    return []
+  }
+}
+
+/** @param {string} iso */
+function when(iso) {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
+}
+
+/**
+ * Fehlstarts für die Fehlersuche – ein Bildschirmfoto davon reicht.
+ * @returns {HTMLElement | null}
+ */
+function startProblemsBox() {
+  const problems = startProblems()
+  const latest = problems[0]
+  if (!latest) return null
+  const box = el('details', { class: 'set-problems' },
+    el('summary', {}, `Startprobleme: ${problems.length} – zuletzt ${when(latest.at)}`),
+    el('ul', {}, ...problems.map((p) => el('li', {}, `${when(p.at)}: ${p.repaired ? 'selbst repariert' : 'Meldung angezeigt'} – ${p.text}`))),
+    el('button', {
+      class: 'btn small',
+      type: 'button',
+      onclick: () => {
+        try { localStorage.removeItem(START_PROBLEMS_KEY) } catch { /* nur eine Hilfe */ }
+        box.remove()
+      },
+    }, 'Liste leeren'))
+  return box
+}
+
 /** Aufgeklappte Gruppen bleiben beim Neuzeichnen offen (nur für diese Sitzung). */
 const openGroups = /** @type {Set<string>} */ (new Set())
 
@@ -272,6 +317,7 @@ export function settingsBody(app, opts = {}) {
           : 'Tipp: Im Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ – dann startet sie wie eine App und läuft ohne Netz.')),
     group('info',
       el('p', {}, 'Version ', version),
+      startProblemsBox(),
       isTestMode()
         ? el('div', { class: 'set-test stack' },
             el('b', {}, 'Du bist im Testmodus.'),
