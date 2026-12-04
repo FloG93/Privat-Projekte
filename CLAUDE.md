@@ -175,6 +175,11 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
   Pause – kein Kreislauf). Jeder Fehlstart landet mit Ursache in
   `localStorage` (`rechnung.start-problems`) und steht unter Einstellungen →
   Über die App – bei Problemen auf dem Handy dort ein Bildschirmfoto erbitten.
+- Startbildschirm `#splash` steht samt Stil direkt in `index.html` (Farbe =
+  `background_color` im Manifest, ein Test prüft das). `js/ui/splash.js`
+  blendet ihn aus, wenn die App bereit ist (frühestens nach 0,9 s); `addBanner`
+  und der Startschutz entfernen ihn sofort – er darf nie einen Hinweis
+  verdecken. Ohne Skript geht er nach 8 s per CSS weg.
 - **Design-Tokens** (Baustelle/Büro × hell/dunkel) stehen in `rechnung-v2/tokens/tokens.json`;
   `npm run tokens` erzeugt daraus `rechnung/css/tokens.css` (nie von Hand ändern, ein
   Test prüft es). Sie liegen auf `<body data-rt=…>` (gesetzt in `main.js`), `css/v2.css`

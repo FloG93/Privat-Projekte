@@ -13,6 +13,100 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="preload" href="vendor/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <!--
+      Startbildschirm (#splash): Stil steht hier, damit er auch ohne die
+      CSS-Dateien beim ersten Bild da ist. js/ui/splash.js blendet ihn aus,
+      boot-guard.js entfernt ihn bei einer Meldung; nach 8 s geht er per CSS
+      von selbst weg, falls kein Skript läuft. Farbe = background_color im Manifest.
+    -->
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        background: #0e7a52;
+        color: #fff;
+        font-family: 'Space Grotesk', system-ui, sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+        animation: splash-failsafe 0.3s ease 8s forwards;
+      }
+      #splash.out {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .splash-logo {
+        width: 152px;
+        height: 152px;
+        transition: transform 0.3s ease;
+      }
+      #splash.out .splash-logo {
+        transform: scale(1.06);
+      }
+      /* Die Zeilen der Rechnung „schreiben“ sich nacheinander. */
+      .splash-logo .ln {
+        transform-box: fill-box;
+        transform-origin: left center;
+        animation: splash-write 0.35s ease-out backwards;
+      }
+      .splash-logo .ln:nth-of-type(1) { animation-delay: 0.1s; }
+      .splash-logo .ln:nth-of-type(2) { animation-delay: 0.25s; }
+      .splash-logo .ln:nth-of-type(3) { animation-delay: 0.4s; }
+      .splash-text {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        top: calc(50% + 84px);
+        text-align: center;
+      }
+      .splash-name {
+        font-size: 34px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        line-height: 1.1;
+      }
+      .splash-sub {
+        margin-top: 6px;
+        font-family: 'Hanken Grotesk', system-ui, sans-serif;
+        font-size: 17px;
+        opacity: 0.82;
+      }
+      /* Dauert der Start länger, zeigen drei Punkte, dass noch etwas passiert. */
+      .splash-dots {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 28px;
+        opacity: 0;
+        animation: splash-show 0.3s ease 1.4s forwards;
+      }
+      .splash-dots i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+        opacity: 0.35;
+        animation: splash-dot 1.2s ease-in-out infinite;
+      }
+      .splash-dots i:nth-child(2) { animation-delay: 0.2s; }
+      .splash-dots i:nth-child(3) { animation-delay: 0.4s; }
+      @keyframes splash-write { from { transform: scaleX(0); } }
+      @keyframes splash-show { to { opacity: 1; } }
+      @keyframes splash-dot { 50% { opacity: 1; } }
+      @keyframes splash-failsafe { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+      @media (prefers-reduced-motion: reduce) {
+        #splash, .splash-logo { transition: none; }
+        .splash-logo .ln, .splash-dots i { animation: none; }
+      }
+      @media print {
+        #splash { display: none; }
+      }
+    </style>
     <script type="module">
       import { applyStoredTheme } from '../shared/js/theme.js'
       applyStoredTheme()
@@ -26,6 +120,17 @@
     <link rel="stylesheet" href="css/pdf-preview.css" />
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <svg class="splash-logo" viewBox="0 0 64 64" focusable="false">
+        <path d="M19 9h26v46l-4.33-3.6-4.34 3.6-4.33-3.6-4.33 3.6-4.34-3.6L19 55z" fill="#fff" />
+        <g fill="#0e7a52"><rect class="ln" x="24" y="17" width="16" height="3.6" rx="1.8" /><rect class="ln" x="24" y="25" width="16" height="3.6" rx="1.8" /><rect class="ln" x="29" y="35" width="11" height="6" rx="2" /></g>
+      </svg>
+      <div class="splash-text">
+        <div class="splash-name">Rechnung</div>
+        <div class="splash-sub">Baustelle und Büro</div>
+        <div class="splash-dots"><i></i><i></i><i></i></div>
+      </div>
+    </div>
     <header class="appbar">
       <div class="wrap appbar-inner">
         <span class="brand">Rechnung</span>
