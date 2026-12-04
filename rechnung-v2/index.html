@@ -14,7 +14,6 @@
 <style>
   :root { color-scheme: light dark; }
   body { margin: 0; font: 400 17px/1.45 'Hanken Grotesk', system-ui, sans-serif; background: #F4F6F5; color: #14201B; }
-  @media (prefers-color-scheme: dark) { body { background: #0F1512; color: #E8EFEB; } .card { background: #18211D; border-color: #26342D; } .card small { color: #9DB0A6; } }
   main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
   h1 { font: 600 24px 'Space Grotesk', system-ui, sans-serif; margin: 0 0 8px; }
   p { margin: 0 0 20px; }
@@ -23,13 +22,27 @@
   .card small { color: #4B5E55; font-size: 15px; }
   .app { background: #0E7A52; border-color: #0E7A52; color: #fff; }
   .app small { color: #D7F0E5; }
+  .note { margin: 0 0 20px; padding: 14px 16px; border-radius: 16px; background: #FDF1D6; color: #4A3500; font-size: 15px; }
+  .note a { color: inherit; font-weight: 700; }
+  h2 { font: 600 17px 'Space Grotesk', system-ui, sans-serif; margin: 24px 0 10px; }
+  /* Dunkel zuletzt, damit es die hellen Vorgaben oben überschreibt. */
+  @media (prefers-color-scheme: dark) {
+    body { background: #0F1512; color: #E8EFEB; }
+    .card { background: #18211D; border-color: #26342D; }
+    .card small { color: #9DB0A6; }
+    .app { background: #0E7A52; border-color: #0E7A52; }
+    .app small { color: #D7F0E5; }
+    .note { background: #3A2E10; color: #F5DFA8; }
+  }
 </style>
 </head>
 <body>
 <main>
   <h1>Rechnung V2 · Vorschau</h1>
-  <p>Die Vorschauseiten zum neuen Design. Sie nutzen eigene Testdaten und berühren deine echten Rechnungen nicht.</p>
-  <a class="card app" href="../rechnung/"><strong>Die App selbst</strong><small>Echte Rechnungs-App im neuen Design</small></a>
+  <p class="note" role="note"><strong>Stand der Designvorlage.</strong> Prototyp, Büro und Designsystem zeigen den Entwurf aus Claude Design und werden nicht mehr weiterentwickelt. Neuere Funktionen wie Einstellungen, Begleittext und Zahlungserinnerung gibt es nur in der <a href="../rechnung/">aktuellen App</a>.</p>
+  <a class="card app" href="../rechnung/"><strong>Zur aktuellen App</strong><small>Echte Rechnungs-App mit allen Funktionen und deinen Daten</small></a>
+  <h2>Designvorlage (Testdaten)</h2>
+  <p>Eigene Testdaten, deine echten Rechnungen bleiben unberührt.</p>
   <a class="card" href="prototype.html"><strong>Prototyp Baustelle 01–12</strong><small>Kompletter Ablauf mit Testdaten, inkl. PDF</small></a>
   <a class="card" href="buero.html"><strong>Büro 13–18</strong><small>Rechnungen, Zahlung, Storno, Sicherung</small></a>
   <a class="card" href="designsystem.html"><strong>Designsystem 1a–1h</strong><small>Farben, Formen, Hell/Dunkel, Schlüsselbildschirme</small></a>
