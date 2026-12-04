@@ -916,3 +916,25 @@ input[aria-invalid='true'] {
 .set-test .muted {
   color: inherit;
 }
+
+/* Startschutz (js/boot-guard.js): erscheint nur, wenn die App nicht startet. */
+.boot-guard {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff4dc;
+  color: #3a2a00;
+  line-height: 1.45;
+}
+
+.boot-guard h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.boot-guard .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
