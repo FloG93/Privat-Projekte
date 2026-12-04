@@ -17,6 +17,7 @@ import { importLegacy } from './ui/import-legacy.js'
 import { showInstallHint, updateOfflineStatus } from './ui/install-hint.js'
 import { bottomNav } from './ui/bottom-nav.js'
 import { parseRoute, routeHash } from './ui/router.js'
+import { hideSplash } from './ui/splash.js'
 import { viewFor } from './ui/views.js'
 import { TEST_CHANNEL, TEST_DB, isTestMode } from './test-mode.js'
 import { seedTestData, showTestBand } from './ui/test-mode-ui.js'
@@ -35,6 +36,8 @@ const bottom = /** @type {HTMLElement} */ (document.querySelector('#bottomnav'))
  * @returns {HTMLElement}
  */
 function addBanner(text, kind = 'error') {
+  // Der Startbildschirm darf keinen Hinweis verdecken.
+  hideSplash({ now: true })
   const box = el(
     'div',
     { class: `card banner ${kind}`, role: kind === 'error' ? 'alert' : 'status' },
@@ -306,6 +309,7 @@ async function start() {
   // Startschutz (js/boot-guard.js) Bescheid geben: läuft.
   ;/** @type {any} */ (window).__rechnungReady = true
   document.querySelector('.boot-guard')?.remove()
+  hideSplash()
   if (!app.data.app?.askedTaxMode && app.data.company.taxPeriods.every((p) => p.mode === 'small')) askTaxMode(app)
 }
 

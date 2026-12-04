@@ -31,10 +31,41 @@ export const SECTIONS = [
   ['firma', 'Meine Firma', 'Name, Adresse, Steuernummer, Bank'],
   ['rechnung', 'Rechnung', 'Besteuerung, Zahlungsziel, Nummern, Hinweise'],
   ['texte', 'Texte', 'auf der Rechnung, beim Teilen, Erinnerung'],
-  ['darstellung', 'Darstellung', 'Hell, Dunkel, Vibrieren'],
+  ['darstellung', 'Darstellung', 'Begrüßung, Hell, Dunkel, Vibrieren'],
   ['daten', 'Daten und Sicherung', 'Sicherung, Speicher, Installation'],
   ['info', 'Über die App', 'Version, Updates, Testmodus, Lizenzen'],
 ]
+
+/**
+ * @typedef {object} Greeting Begrüßung auf dem Startbildschirm (js/greeting.js, klassisches Skript)
+ * @property {(date: Date, name: string) => { title: string, line: string }} greet
+ * @property {() => string} readName
+ * @property {(name: string) => void} saveName
+ */
+
+/**
+ * Name für die Begrüßung beim Start, mit Vorschau. Er gilt nur auf diesem
+ * Gerät (localStorage) – der Startbildschirm braucht ihn, bevor die Datenbank
+ * offen ist.
+ * @returns {HTMLElement | null}
+ */
+function greetingField() {
+  const greeting = /** @type {Greeting | undefined} */ (/** @type {any} */ (window).rechnungGreeting)
+  if (!greeting) return null
+  const input = el('input', { type: 'text', autocomplete: 'given-name', autocapitalize: 'words', maxlength: '40', placeholder: 'z. B. Max' })
+  input.value = greeting.readName()
+  const preview = el('small', {})
+  const showPreview = () => {
+    const text = greeting.greet(new Date(), input.value)
+    preview.textContent = `Beim Öffnen steht jetzt: „${text.title}“ ${text.line}`
+  }
+  input.addEventListener('input', () => {
+    greeting.saveName(input.value)
+    showPreview()
+  })
+  showPreview()
+  return el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Dein Name für die Begrüßung'), input, preview, el('small', { class: 'muted' }, 'Leer lassen = ohne Namen. Gilt nur auf diesem Gerät.'))
+}
 
 /** Lizenzen der eingebundenen Bausteine (Dateien liegen neben der App). */
 const LICENSES = /** @type {const} */ ([
@@ -218,6 +249,7 @@ export function settingsBody(app, opts = {}) {
   }
 
   // Darstellung ---------------------------------------------------------------
+  const greetingBox = greetingField()
   const themeChips = chips('Hell oder Dunkel', [['light', 'Hell'], ['dark', 'Dunkel'], ['system', 'Wie das Handy']], themeChoice(), (value) => {
     setTheme(/** @type {'light' | 'dark' | 'system'} */ (value))
   })
@@ -294,6 +326,7 @@ export function settingsBody(app, opts = {}) {
       text('shareText', 'Begleittext zur Rechnung', { multiline: true, rows: 6 }),
       text('reminderText', 'Text der Zahlungserinnerung (bei überfälligen Rechnungen)', { multiline: true, rows: 9 })),
     group('darstellung',
+      greetingBox,
       themeChips.node,
       el('small', { class: 'muted' }, 'Gilt auf diesem Gerät für alle Apps dieser Seite. „Wie das Handy“ wechselt abends von selbst.'),
       // Vibrieren können nur Android-Handys; sonst gar nicht anbieten.

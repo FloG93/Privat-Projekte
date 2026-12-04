@@ -45,6 +45,12 @@
     location.reload()
   }
 
+  /** Startbildschirm (index.html) sofort weg – er darf keine Meldung verdecken. */
+  function dropSplash() {
+    var splash = document.getElementById('splash')
+    if (splash && splash.parentNode) splash.parentNode.removeChild(splash)
+  }
+
   /** Ist der Server erreichbar? (sw.js geht nie über den Offline-Speicher.) @returns {Promise<boolean>} */
   function reachable() {
     return fetch('sw.js', { cache: 'no-store' }).then(function (res) { return res.ok }, function () { return false })
@@ -180,6 +186,7 @@
       reload()
       return
     }
+    dropSplash()
     var target = main
     details().then(function (text) {
       if (ready()) return
@@ -217,6 +224,7 @@
     var main = document.getElementById('app')
     if (main) {
       shown = true
+      dropSplash()
       var old = document.createElement('div')
       old.className = 'boot-guard card'
       old.setAttribute('role', 'alert')
