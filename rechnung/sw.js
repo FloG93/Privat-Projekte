@@ -7,7 +7,7 @@
 // Worker ein eigenes Präfix, beantwortet nur seine eigenen Dateien (SHELL) und
 // löscht beim Aktivieren nur eigene Altstände.
 const CACHE_PREFIX = 'pp-rechnung-';
-const CACHE = CACHE_PREFIX + 'v20';
+const CACHE = CACHE_PREFIX + 'v21';
 const ASSETS = [
   './',
   './index.html',
@@ -118,8 +118,14 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Cache zuerst, im Hintergrund aktualisieren: Die App bleibt auf der Baustelle
-// und im Garten ohne Netz benutzbar.
+// Nur aus dem EIGENEN Cache antworten. `caches.match()` sucht in allen Caches
+// der Herkunft – und BodenNivel speichert dieselben Dateien aus `shared/`. Dessen
+// alte `theme.js` (ohne `setTheme`) kam so zuerst und die App startete nicht.
+//
+// Kein Aktualisieren im Hintergrund: Ein Cache-Stand ist unveränderlich, neue
+// Dateien kommen nur mit neuer CACHE-Version (install lädt alles frisch). Sonst
+// könnten einzelne neue Dateien neben alten im Cache landen und sich beißen.
+// Ohne Netz bleibt die App so auf der Baustelle und im Garten benutzbar.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
@@ -127,15 +133,8 @@ self.addEventListener('fetch', (e) => {
   if (!SHELL.has(url.pathname)) return; // Fremdes im Scope unangetastet lassen
 
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((cached) => {
-      const network = fetch(e.request).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return res;
-      }).catch(() => cached);
-      return cached || network;
-    })
+    caches.open(CACHE)
+      .then((c) => c.match(e.request, { ignoreSearch: true }))
+      .then((cached) => cached || fetch(e.request))
   );
 });

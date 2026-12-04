@@ -72,6 +72,12 @@ schreiben; geändert wird behutsam, beides läuft im Alltag.
   eigenen Präfix. Der Raumrechner hier heißt deshalb `pp-raumrechner-…`, nicht
   `raumrechner-…`. **Bei jeder Dateiänderung die `CACHE`-Version in `raum/sw.js`
   hochzählen** und neue Dateien in `ASSETS` eintragen.
+- **Service Worker suchen nur im eigenen Cache** (`caches.open(CACHE)` → `match`),
+  nie mit `caches.match()`: Das durchsucht alle Caches der Herkunft, und BodenNivel
+  speichert dieselben `shared/`-Dateien. Seine alte `theme.js` (ohne `setTheme`)
+  kam zuerst – die Rechnung-App startete danach bei jedem Öffnen nicht mehr.
+  **Ändert sich etwas in `shared/`, die `CACHE`-Version jeder App hochzählen, die
+  die Datei in `ASSETS` hat** (Rechnung, BodenNivel).
 - `localStorage` und IndexedDB hängen an der Herkunft, nicht am Pfad: Schlüssel
   wie `raumrechner.v2` teilt sich der Raumrechner hier mit seinem Original in
   `Arbeit`. Datenformate nur abwärtskompatibel ändern.
@@ -161,6 +167,10 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
 - Service Worker: Präfix `pp-rechnung-`. **Bei jeder Dateiänderung die
   `CACHE`-Version in `rechnung/sw.js` hochzählen** und neue Dateien in
   `ASSETS` eintragen (`tests/sw.test.mjs` prüft das, auch Schriften).
+  Kein Aktualisieren im Hintergrund: Ein Cache-Stand ist unveränderlich, neue
+  Dateien kommen nur über eine neue Version (sonst mischen sich alte und neue
+  Module). Startet die App nicht und übernimmt ein neuer Service Worker, lädt
+  `boot-guard.js` von selbst neu.
 - **Design-Tokens** (Baustelle/Büro × hell/dunkel) stehen in `rechnung-v2/tokens/tokens.json`;
   `npm run tokens` erzeugt daraus `rechnung/css/tokens.css` (nie von Hand ändern, ein
   Test prüft es). Sie liegen auf `<body data-rt=…>` (gesetzt in `main.js`), `css/v2.css`

@@ -17,6 +17,11 @@ describe('Service Worker', () => {
     assert.match(swText, /const CACHE_PREFIX = 'pp-bodennivel-'/)
   })
 
+  it('sucht nur im eigenen Cache (caches.match fände Dateien anderer Apps aus shared/)', () => {
+    assert.doesNotMatch(swText.replace(/\/\/.*$/gm, ''), /caches\.match\(/)
+    assert.match(swText, /caches\.open\(CACHE\)\.then\(\(c\) => c\.match\(/)
+  })
+
   it('jede Datei in ASSETS gibt es', async () => {
     for (const path of readAssets()) {
       if (path === './') continue

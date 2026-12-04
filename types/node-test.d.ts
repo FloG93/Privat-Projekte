@@ -3,7 +3,7 @@
  *
  * Die Tests laufen mit `node --test`, ganz ohne npm-Pakete. Damit
  * `npm run typecheck` die Testkörper trotzdem prüft, beschreiben wir hier
- * genau so viel von `node:test`, `node:assert/strict` und `node:fs/promises`,
+ * genau so viel von `node:test`, `node:assert/strict`, `node:fs/promises` und `node:vm`,
  * wie die Tests tatsächlich aufrufen – nicht mehr. Wer eine weitere Zusicherung
  * braucht, ergänzt sie hier; die Wahrheit bleibt immer das, was Node
  * tatsächlich ausführt.
@@ -46,4 +46,11 @@ declare module 'node:fs/promises' {
   export function readdir(path: string | URL): Promise<string[]>
   export function readdir(path: string | URL, options: { recursive: true }): Promise<string[]>
   export function writeFile(path: string | URL, data: Uint8Array | string): Promise<void>
+}
+
+declare module 'node:vm' {
+  /** Führt Code in einer eigenen Umgebung aus (nachgebauter Service Worker). */
+  export function runInNewContext(code: string, context: Record<string, unknown>): unknown
+  const vm: { runInNewContext: typeof runInNewContext }
+  export default vm
 }
