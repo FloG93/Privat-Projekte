@@ -130,7 +130,7 @@ describe('Sicherungsdatei lesen', () => {
     await assert.rejects(() => readBackupFile('{"a":1}', null), /keine Sicherung dieser App/)
   })
   it('Dateiname', () => {
-    assert.equal(backupFileName('2026-12-01'), 'rechnung-sicherung-2026-12-01.rsich')
+    assert.equal(backupFileName('2026-12-01'), 'rechnung-sicherung-2026-12-01.rsich.txt')
   })
 })
 
@@ -190,5 +190,35 @@ describe('Erinnerung', () => {
     assert.equal(reminderState('2026-11-25T18:00:00.000Z', '2026-12-01'), 'ok')
     assert.equal(reminderState('2026-11-24', '2026-12-01'), 'due')
     assert.equal(reminderState('2026-11-17', '2026-12-01'), 'overdue')
+  })
+})
+
+describe('Ablage-Vermerke beim Einspielen und Zurückholen', () => {
+  const filing = (/** @type {Record<string, string>} */ ats) => ({ id: 'filing', filed: Object.fromEntries(Object.entries(ats).map(([id, at]) => [id, { at, via: 'share' }])) })
+  it('Einspielen führt die Vermerke zusammen statt sie zu ersetzen', async () => {
+    const source = await filledRepo()
+    await source.apply([{ store: 'settings', op: 'put', record: filing({ r1: '2026-12-02T10:00:00.000Z' }) }])
+    const payload = await exportAll(source)
+    const target = await filledRepo()
+    await target.apply([{ store: 'settings', op: 'put', record: filing({ r9: '2026-12-03T10:00:00.000Z', r1: '2026-12-01T10:00:00.000Z' }) }])
+    await restoreAll(target, payload)
+    const merged = await target.get('settings', 'filing')
+    assert.deepEqual(Object.keys(merged.filed).sort(), ['r1', 'r9'])
+    assert.equal(merged.filed.r1.at, '2026-12-01T10:00:00.000Z', 'das frühere Ablegen zählt')
+  })
+  it('Sicherung ohne Vermerke lässt vorhandene stehen', async () => {
+    const payload = await exportAll(await filledRepo())
+    const target = await filledRepo()
+    await target.apply([{ store: 'settings', op: 'put', record: filing({ r1: '2026-12-01T10:00:00.000Z' }) }])
+    await restoreAll(target, payload)
+    assert.ok((await target.get('settings', 'filing')).filed.r1)
+  })
+  it('Zurückholen eines Zwischenstands dreht Vermerke nicht zurück', async () => {
+    const repo = await filledRepo()
+    await takeSnapshot(repo, 'vorher')
+    const [snapshot] = await repo.all('snapshots')
+    await repo.apply([{ store: 'settings', op: 'put', record: filing({ r1: '2026-12-04T10:00:00.000Z' }) }])
+    await restoreSnapshot(repo, snapshot.id)
+    assert.ok((await repo.get('settings', 'filing')).filed.r1)
   })
 })

@@ -5,6 +5,7 @@
  * Router starten. Zwei Bereiche: Baustelle (Führungsmodus) und Büro.
  */
 
+import { filingOverdue } from './filing.js'
 import { currentTheme, wireThemeToggle } from '../../shared/js/theme.js'
 import { reminderState, shouldSnapshot, takeSnapshot } from './backup.js'
 import { todayISO } from './format.js'
@@ -104,7 +105,8 @@ async function render(app) {
   const route = parseRoute(location.hash)
   document.documentElement.dataset['area'] = route.area
   applyTokens(route.area)
-  document.documentElement.dataset['backupDue'] = String(reminderState(app.data.app?.lastBackupAt ?? null, todayISO(), app.data.app?.backupEveryDays) !== 'ok')
+  // Punkt im Menü: Sicherung fällig oder Rechnungen länger nicht abgelegt.
+  document.documentElement.dataset['backupDue'] = String(reminderState(app.data.app?.lastBackupAt ?? null, todayISO(), app.data.app?.backupEveryDays) !== 'ok' || filingOverdue(app.data.invoices, app.data.filing, todayISO()))
   nav.replaceChildren(
     el('a', { href: '#/baustelle', ...(route.area === 'baustelle' ? { 'aria-current': 'page' } : {}) }, 'Baustelle'),
     el('a', { href: '#/buero', ...(route.area === 'buero' ? { 'aria-current': 'page' } : {}) }, 'Büro'),

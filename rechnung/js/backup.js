@@ -8,6 +8,7 @@
  */
 
 import { base64ToBytes, decryptJson, sha256Hex } from './crypto.js'
+import { FILING_ID, mergeFiling } from './filing.js'
 
 /** @typedef {import('./repo.js').Repo} Repo */
 /** @typedef {import('./repo.js').StoreName} StoreName */
@@ -121,8 +122,14 @@ export async function restoreAll(repo, payload) {
     const ids = new Set(restored.map((r) => r.id))
     return [...restored, ...(await repo.all(name)).filter((r) => belongs(r) && !ids.has(r.id))]
   }
+  // Ablage-Vermerke sind Tatsachen („liegt schon in Drive“): zusammenführen,
+  // sonst böte die App nach dem Einspielen längst Abgelegtes erneut an.
+  /** @type {any[]} */
+  const incomingSettings = payload.stores.settings ?? []
+  const filing = mergeFiling(await repo.get('settings', FILING_ID), incomingSettings.find((r) => r?.id === FILING_ID))
   await repo.replaceAll({
     ...payload.stores,
+    ...(payload.stores.settings ? { settings: [...incomingSettings.filter((r) => r?.id !== FILING_ID), filing] } : {}),
     invoices: [...incoming, ...kept],
     pdfs: await keep('pdfs', (p) => keptIds.has(p.invoiceId)),
     payments: await keep('payments', (p) => keptIds.has(p.invoiceId)),
@@ -163,11 +170,14 @@ export async function readBackupFile(text, password) {
 }
 
 /**
+ * Endung `.rsich.txt`: Chrome unter Android teilt nur bekannte Dateitypen
+ * (Text ja, `.rsich` nein) – sonst landete die Sicherung im Download-Ordner
+ * statt direkt in Drive. Der Inhalt bleibt verschlüsselt.
  * @param {string} todayISO
  * @returns {string}
  */
 export function backupFileName(todayISO) {
-  return `rechnung-sicherung-${todayISO}.rsich`
+  return `rechnung-sicherung-${todayISO}.rsich.txt`
 }
 
 /** Wählbare Abstände der Sicherungs-Erinnerung (Tage); Vorgabe 7. */
@@ -233,11 +243,14 @@ export async function restoreSnapshot(repo, snapshotId) {
     const currentById = new Map(current.map((r) => [r.id, r]))
     const beforeIds = new Set(before.map((r) => r.id))
     for (const record of current) {
+      // Ablage-Vermerke nie zurückdrehen (siehe filing.js).
+      if (name === 'settings' && record.id === FILING_ID) continue
       if (beforeIds.has(record.id)) continue
       if (name === 'invoices' && record.status === 'issued') keptIssued.push(record.number)
       else changes.push({ store: name, op: 'delete', id: record.id })
     }
     for (const record of before) {
+      if (name === 'settings' && record.id === FILING_ID) continue
       const now = currentById.get(record.id)
       if (name === 'invoices' && now?.status === 'issued') continue
       if (now && JSON.stringify(now) === JSON.stringify(record)) continue

@@ -11,6 +11,9 @@ import { compact, el, openSheet } from '../dom.js'
 import { restoreLegacy } from '../import-legacy.js'
 import { shareFile } from '../share.js'
 import { officeTabs } from './common.js'
+import { archiveInvoices, archiveYears, buildArchive } from '../../archive.js'
+import { fileChange, unfiledInvoices } from '../../filing.js'
+import { unfiledBanner } from '../filing-ui.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
 
@@ -37,7 +40,7 @@ const message = (error) => (error instanceof WrongPasswordError ? error.message 
  */
 function pickFile() {
   return new Promise((resolve) => {
-    const input = el('input', { type: 'file', accept: '.rsich,.json,application/json,application/octet-stream', hidden: true })
+    const input = el('input', { type: 'file', accept: '.rsich,.txt,.json,text/plain,application/json,application/octet-stream', hidden: true })
     input.addEventListener('change', async () => {
       const file = input.files?.[0]
       input.remove()
@@ -77,7 +80,8 @@ export async function renderOfficeBackup(app) {
     createStatus.textContent = 'Wird verschlüsselt …'
     try {
       const envelope = await encryptJson(await exportAll(app.repo), pw1.value)
-      const result = await shareFile(new Blob([JSON.stringify(envelope)], { type: 'application/octet-stream' }), backupFileName(todayISO()))
+      // Als Text teilen: nur so bietet Android das Teilen-Menü (Drive) an.
+      const result = await shareFile(new Blob([JSON.stringify(envelope)], { type: 'text/plain' }), backupFileName(todayISO()))
       if (result === 'cancelled') {
         createStatus.textContent = 'Abgebrochen – es wurde nichts gesichert.'
         return
@@ -171,14 +175,16 @@ export async function renderOfficeBackup(app) {
   root.append(...compact(
     officeTabs('sicherung'),
     el('h1', {}, 'Sicherung'),
-    el('div', { class: `card banner ${reminder.state === 'ok' ? 'info' : reminder.state === 'due' ? 'warn' : 'error'}` }, el('span', {}, reminder.text)),
+    levelsOverview(app, reminder, persisted),
+    archiveCard(app),
     el('div', { class: 'card stack' },
-      el('h2', {}, 'Verschlüsselte Sicherung erstellen'),
+      el('h2', {}, '2 · Verschlüsselte Komplettsicherung'),
+      el('div', { class: `banner-line ${reminder.state}` }, reminder.text),
       el('p', { class: 'muted' }, 'Enthält alles: Stammdaten, Rechnungen, Zahlungen und alle PDFs. Ohne Passwort lässt sie sich nicht öffnen – auch nicht von dir. Passwort sicher aufbewahren.'),
       el('div', { class: 'fields' }, el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Passwort'), pw1), el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Passwort wiederholen'), pw2)),
       el('button', { class: 'btn primary', type: 'button', onclick: create }, 'Sicherung erstellen und teilen'),
       createStatus,
-      el('small', {}, 'Leg die Datei an einen zweiten Ort: Cloud, Mail an dich selbst oder USB-Stick.')),
+      el('small', {}, 'Im Teilen-Menü Google Drive (o. Ä.) wählen – nicht nur aufs Handy speichern. Die Datei endet auf .rsich.txt, ist aber verschlüsselt.')),
     el('div', { class: 'card stack' },
       el('h2', {}, 'Sicherung prüfen oder einspielen'),
       el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Passwort der Sicherung'), checkPw),
@@ -188,7 +194,7 @@ export async function renderOfficeBackup(app) {
       checkStatus,
       el('small', {}, 'Prüfen verändert nichts. Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung – prüf ab und zu eine Datei.')),
     el('div', { class: 'card stack' },
-      el('h2', {}, 'Automatische Zwischenstände'),
+      el('h2', {}, '3 · Automatische Zwischenstände'),
       ...(snapshots.length === 0
         ? [el('p', { class: 'muted' }, 'Noch keine.')]
         : snapshots.slice(0, 10).map((s) => el('div', { class: 'row' },
@@ -202,4 +208,101 @@ export async function renderOfficeBackup(app) {
       el('small', {}, 'Auf dem iPhone ist die Installation (Teilen → Zum Home-Bildschirm) Pflicht: Sonst löscht Safari die Daten nach 7 Tagen ohne Nutzung.')),
   ))
   return root
+}
+
+/**
+ * Drei Ebenen auf einen Blick, je mit Ampel.
+ * @param {AppState} app
+ * @param {{ state: 'ok' | 'due' | 'overdue', text: string }} reminder
+ * @param {boolean} persisted
+ */
+function levelsOverview(app, reminder, persisted) {
+  const issued = app.data.invoices.filter((i) => i.status === 'issued' && i.pdfId)
+  const unfiled = unfiledInvoices(app.data.invoices, app.data.filing).length
+  /** @param {'ok' | 'due' | 'overdue'} state @param {string} title @param {string} text */
+  const row = (state, title, text) => el('li', { class: `level ${state}` }, el('span', { class: 'level-dot', 'aria-hidden': 'true' }), el('span', {}, el('b', {}, title), el('span', { class: 'muted' }, text)))
+  return el('ul', { class: 'card levels', 'aria-label': 'Sicherungsebenen' },
+    row(unfiled === 0 ? 'ok' : 'due', '1 · Rechnungen abgelegt', issued.length === 0 ? 'Noch keine erstellten Rechnungen.' : unfiled === 0 ? `Alle ${issued.length} liegen außerhalb des Handys.` : `${issued.length - unfiled} von ${issued.length} – ${unfiled} fehlen noch.`),
+    row(reminder.state, '2 · Komplettsicherung', reminder.text),
+    row(persisted ? 'ok' : 'due', '3 · Dieses Gerät', persisted ? 'Dauerhafter Speicher zugesagt, Zwischenstände laufen.' : 'Dauerhafter Speicher nicht zugesagt – Ebene 1 und 2 sind umso wichtiger.'))
+}
+
+/** Gewähltes Jahr fürs Archiv (`null`: alle), bleibt beim Neuzeichnen. */
+/** @type {{ year: string | null | undefined }} */
+const archiveView = { year: undefined }
+
+/**
+ * Ebene 1: einzelne PDFs ablegen und das Archiv als ZIP.
+ * @param {AppState} app
+ */
+function archiveCard(app) {
+  const years = archiveYears(app.data.invoices)
+  if (archiveView.year === undefined || (archiveView.year !== null && !years.includes(archiveView.year))) archiveView.year = years[0] ?? null
+  const status = el('div', { class: 'stack', 'aria-live': 'polite' })
+  const choose = el('div', { class: 'chips', role: 'group', 'aria-label': 'Jahr' })
+  const build = el('button', { class: 'btn', type: 'button' }, 'ZIP erstellen')
+  const drawChips = () => {
+    choose.replaceChildren(...[...years, null].map((y) => el('button', {
+      class: 'chip',
+      type: 'button',
+      'aria-pressed': String(archiveView.year === y),
+      onclick: () => { archiveView.year = y; status.replaceChildren(); drawChips() },
+    }, y ?? 'Alle Jahre')))
+    const n = archiveInvoices(app.data.invoices, archiveView.year ?? null).length
+    build.textContent = `ZIP erstellen (${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'})`
+    build.disabled = n === 0
+  }
+  build.addEventListener('click', async () => {
+    build.disabled = true
+    status.replaceChildren(el('p', { class: 'muted' }, 'Wird gepackt und geprüft …'))
+    try {
+      const archive = await buildArchive({
+        invoices: app.data.invoices,
+        payments: app.data.payments,
+        year: archiveView.year ?? null,
+        today: todayISO(),
+        getPdf: (id) => app.repo.get('pdfs', id),
+      })
+      const blob = new Blob([archive.bytes], { type: 'application/zip' })
+      const mb = (archive.bytes.length / 1_048_576).toFixed(1).replace('.', ',')
+      const toMark = archive.included.filter((id) => !app.data.filing.filed[id])
+      const mark = el('button', {
+        class: 'btn small',
+        type: 'button',
+        onclick: async () => {
+          await app.save([fileChange(app.data.filing, toMark, 'zip')])
+          app.notify(`${toMark.length} ${toMark.length === 1 ? 'Rechnung' : 'Rechnungen'} als abgelegt vermerkt.`)
+        },
+      }, `ZIP liegt sicher – ${toMark.length} als abgelegt vermerken`)
+      const save = el('button', {
+        class: 'btn primary',
+        type: 'button',
+        onclick: async () => {
+          const result = await shareFile(blob, archive.fileName)
+          if (result === 'cancelled') return
+          save.textContent = result === 'shared' ? '✓ Geteilt' : '✓ Heruntergeladen'
+          if (toMark.length > 0) status.append(el('p', { class: 'muted' }, result === 'downloaded' ? 'Die ZIP liegt jetzt im Download-Ordner. Erst wenn sie in Drive, auf einem USB-Stick o. Ä. liegt, gilt sie als abgelegt:' : 'Wenn die ZIP angekommen ist:'), mark)
+        },
+      }, `ZIP speichern (${mb} MB)`)
+      status.replaceChildren(...compact(
+        el('p', { class: archive.problems.length > 0 ? 'muted' : 'ok-line' }, `${archive.problems.length > 0 ? '' : '✓ '}${archive.included.length} PDFs geprüft und gepackt, dazu Rechnungsliste (Excel) und Prüfsummen.`),
+        archive.problems.length > 0 ? el('div', { class: 'card error stack' }, el('b', {}, 'Auffälligkeiten (stehen auch in PROBLEME.txt):'), el('ul', {}, ...archive.problems.map((p) => el('li', {}, p)))) : null,
+        save,
+      ))
+    } catch (error) {
+      status.replaceChildren(el('p', { class: 'card error' }, `ZIP nicht erstellt: ${message(error)}`))
+    } finally {
+      build.disabled = false
+    }
+  })
+  drawChips()
+  return el('div', { class: 'card stack' },
+    el('h2', {}, '1 · Rechnungen ablegen'),
+    el('p', { class: 'muted' }, 'Jede erstellte Rechnung einmal außerhalb des Handys speichern (Google Drive, Dropbox, Mail an dich selbst). Die PDFs sind dort ohne App und ohne Passwort lesbar.'),
+    unfiledBanner(app) ?? el('p', { class: 'ok-line' }, '✓ Alle erstellten Rechnungen sind abgelegt.'),
+    el('h3', {}, 'Archiv als ZIP'),
+    el('p', { class: 'muted' }, 'Alle PDFs eines Jahres in einer Datei, mit Rechnungsliste für Excel und Prüfsummen – für Jahresabschluss, Steuerberatung oder USB-Stick. Nicht verschlüsselt.'),
+    choose,
+    build,
+    status)
 }

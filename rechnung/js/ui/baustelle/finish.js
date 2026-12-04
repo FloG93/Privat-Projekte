@@ -15,6 +15,7 @@ import { buildPdfRecord, issueAndArchive } from '../issue.js'
 import { routeHash } from '../router.js'
 import { openPdfPreview } from '../pdf-preview.js'
 import { pdfBlob, pdfFileName, shareFile } from '../share.js'
+import { fileInvoices, filedText } from '../filing-ui.js'
 import { fillTemplate, textValues } from '../../share-text.js'
 import { base64ToBytes } from '../../crypto.js'
 import { bar, modeFor } from './common.js'
@@ -215,6 +216,21 @@ export async function renderDone(app, route) {
       app.notify('Der Begleittext liegt auch in der Zwischenablage – falls er fehlt, einfach einfügen.')
     },
   }, 'PDF teilen (Mail, WhatsApp …)')
+  // Zweite Ebene: das PDF an einen Ort außerhalb des Handys (Drive o. Ä.).
+  const filed = filedText(app, invoice)
+  const fileButton = el('button', {
+    class: 'b-btn',
+    type: 'button',
+    disabled: filed !== null,
+    onclick: async () => {
+      if (!pdf) return
+      if (await fileInvoices(app, [{ invoice, pdf }])) {
+        fileButton.disabled = true
+        fileButton.replaceChildren(el('span', { class: 'b-btn-icon' }, icon('check', 22), 'Abgelegt'))
+      }
+    },
+  }, el('span', { class: 'b-btn-icon' }, icon(filed ? 'check' : 'folder', 22), filed ? 'Abgelegt' : 'Im Archiv ablegen (z. B. Drive)'))
+  const fileHint = el('p', { class: 'muted b-file-hint' }, filed ? `Liegt außerhalb des Handys (${filed}).` : 'Damit die Rechnung nicht nur auf diesem Handy liegt: einmal in Google Drive o. Ä. speichern.')
   return el(
     'section',
     { class: 'view' },
@@ -222,6 +238,8 @@ export async function renderDone(app, route) {
     el('p', { class: 'b-q' }, `Rechnung ${invoice.number} ist fertig.`),
     el('p', { class: 'muted' }, `${invoice.customer?.name ?? ''} · ${formatMoney(invoice.totals?.gross ?? 0)}`),
     pdf ? shareButton : el('p', { class: 'card error' }, 'Das PDF fehlt im Archiv.'),
+    pdf ? fileButton : null,
+    pdf ? fileHint : null,
     pdf ? el('button', { class: 'b-btn', type: 'button', onclick: () => void openPdfPreview({ bytes: base64ToBytes(pdf.data), fileName: pdfFileName(invoice), title: `Rechnung ${invoice.number}`, actions: true, shareText }) }, el('span', { class: 'b-btn-icon' }, icon('eye', 22), 'Vorschau')) : null,
     reminder === 'ok' ? null : backupCard,
     linkButton(START, 'Zur Startseite'),
