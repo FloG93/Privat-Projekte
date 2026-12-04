@@ -42,8 +42,14 @@ async function store(app, issued, pdf) {
     { store: 'invoices', op: 'put', record: { ...issued, pdfId: record.id } },
     { store: 'pdfs', op: 'put', record },
   ])
-  await takeSnapshot(app.repo, `nach Rechnung ${issued.number}`)
-  await app.save([{ store: 'settings', op: 'put', record: { ...app.data.app, id: 'app', lastSnapshotAt: new Date().toISOString() } }])
+  // Die Rechnung steht jetzt fest. Ein Zwischenstand ist nur Zugabe: Scheitert
+  // er (z. B. Speicher knapp), darf das nicht als „nicht erstellt“ erscheinen.
+  try {
+    await takeSnapshot(app.repo, `nach Rechnung ${issued.number}`)
+    await app.save([{ store: 'settings', op: 'put', record: { ...app.data.app, id: 'app', lastSnapshotAt: new Date().toISOString() } }], { redraw: false })
+  } catch {
+    // Der stündliche Zwischenstand holt das nach.
+  }
 }
 
 /**

@@ -122,6 +122,19 @@ export function todayISO(now = new Date()) {
 }
 
 /**
+ * Kalendertag eines gespeicherten Zeitpunkts in Ortszeit. `toISOString()`
+ * speichert UTC – kurz nach Mitternacht wäre `slice(0, 10)` noch „gestern“.
+ * Reine Datumsangaben (`2026-12-04`) bleiben, wie sie sind.
+ * @param {string} isoTime z. B. „2026-12-04T23:30:00.000Z“
+ * @returns {string} „2026-12-05“ (in Berlin)
+ */
+export function localDate(isoTime) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoTime)) return isoTime
+  const time = Date.parse(isoTime)
+  return Number.isNaN(time) ? isoTime.slice(0, 10) : todayISO(new Date(time))
+}
+
+/**
  * Addiert Tage zu einem Datum (Kalendertage, ohne Sommerzeit-Fehler).
  * @param {string} iso „2026-11-29“
  * @param {number} days

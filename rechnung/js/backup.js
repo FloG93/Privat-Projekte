@@ -9,6 +9,7 @@
 
 import { base64ToBytes, decryptJson, sha256Hex } from './crypto.js'
 import { FILING_ID, mergeFiling } from './filing.js'
+import { localDate } from './format.js'
 
 /** @typedef {import('./repo.js').Repo} Repo */
 /** @typedef {import('./repo.js').StoreName} StoreName */
@@ -194,7 +195,7 @@ export const BACKUP_INTERVALS = /** @type {const} */ ([7, 14, 30])
 export function reminderState(lastBackupISO, todayISO, everyDays = 7) {
   if (!lastBackupISO) return 'overdue'
   const every = BACKUP_INTERVALS.includes(/** @type {any} */ (everyDays)) ? everyDays : 7
-  const days = Math.round((Date.parse(todayISO.slice(0, 10)) - Date.parse(lastBackupISO.slice(0, 10))) / 86_400_000)
+  const days = Math.round((Date.parse(todayISO.slice(0, 10)) - Date.parse(localDate(lastBackupISO))) / 86_400_000)
   if (days >= every * 2) return 'overdue'
   if (days >= every) return 'due'
   return 'ok'

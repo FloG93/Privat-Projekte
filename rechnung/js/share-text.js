@@ -45,6 +45,6 @@ export function textValues(invoice, payments, today) {
  */
 export function fillTemplate(template, values) {
   return template
-    .replace(/\{([a-zäöü]+)\}/gi, (match, /** @type {string} */ key) => values[key.toLowerCase()] ?? match)
+    .replace(/\{([a-zäöü]+)\}/gi, (match, /** @type {string} */ key) => Object.hasOwn(values, key.toLowerCase()) ? values[key.toLowerCase()] ?? match : match)
     .replace(/\s+$/, '')
 }

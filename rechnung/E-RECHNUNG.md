@@ -33,7 +33,7 @@ ZUGFeRD-Profile MINIMUM und BASIC-WL gelten **nicht** als E-Rechnung.
 
 ## 3. Ablauf in der App (Zielbild)
 
-1. **Stammdaten vorbereiten** (einmalig, Büro → Firma / Kunden) – siehe Abschnitt 4.
+1. **Stammdaten vorbereiten** (einmalig, Einstellungen → Meine Firma, Büro → Stammdaten → Kunden) – siehe Abschnitt 4.
 2. **Prüfen** (`ui/baustelle/finish.js`): Bei Firmenkunden zusätzlich die
    E-Rechnungs-Pflichtangaben prüfen (`validateIssue` in `model.js` erweitern),
    fehlende Angaben in der Checkliste wie heute „Kunde“/„Leistung“ anzeigen.
@@ -41,7 +41,7 @@ ZUGFeRD-Profile MINIMUM und BASIC-WL gelten **nicht** als E-Rechnung.
    **derselben** erstellten Rechnung erzeugen (die Kopien `invoice.company` /
    `invoice.customer` sind unveränderlich – nie aus aktuellen Stammdaten) und
    im selben Schreibvorgang archivieren, mit SHA-256 wie beim PDF.
-4. **Teilen** (`ui/share.js`): PDF und XML zusammen. Siehe Hürde „Web Share“.
+4. **Teilen und Ablage** (`ui/share.js`, `ui/filing-ui.js`, `archive.js`): PDF und XML zusammen; XML auch ins Archiv-ZIP. Siehe Hürde „Web Share“.
 5. **Storno** (`cancelAndArchive`): eigene XML mit Typ 384 (korrigierte
    Rechnung) oder 381 (Gutschrift) und Verweis auf die Ursprungsrechnung.
 6. **Sicherung** (`backup.js`): neuer Bereich mit in Export, Prüfung
@@ -90,7 +90,7 @@ sichere Datenbank-Update (anderer Tab gibt frei, `onOutdated`/`onBlocked` in
 - Steuer je Steuersatz auf die Summe der Netto-Beträge dieses Satzes
   (`invoiceTotals` / `vatCents`) → passt zu BR-CO-17.
 - Helferzeilen sind normale Zeilen (Menge = Helfer × Stunden).
-- Trotzdem: Tests mit allen Beispielrechnungen aus `rechnung-v2/js/seed.js`
+- Trotzdem: Tests mit allen Beispielrechnungen aus `js/demo-data.js` (Testmodus)
   (privat, Firma, Storno, Kleinunternehmer, gemischte Sätze, 40 Positionen).
 
 ## 7. Hürden, die schon bekannt sind

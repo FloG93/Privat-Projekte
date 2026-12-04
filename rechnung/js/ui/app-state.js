@@ -50,6 +50,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {boolean} persistent false, wenn nur im Arbeitsspeicher gespeichert wird
  * @property {Data} data
  * @property {() => Promise<void>} reload
+ * @property {() => Promise<void>} refresh nach Änderungen an der Ablage vorbei (Einspielen, Zwischenstand): neu laden, andere Tabs benachrichtigen, neu zeichnen
  * @property {(changes: Change[], opts?: { redraw?: boolean, purge?: boolean }) => Promise<void>} save Schreiben; `redraw: false` beim Tippen in Formularfeldern (Fokus bleibt), `purge` nur fürs Löschen nach Fristablauf
  * @property {(text: string, undo?: () => Promise<void>) => void} notify
  * @property {() => void} redraw
@@ -90,6 +91,11 @@ export async function createAppState({ repo, persistent, redraw, notify, afterSa
     data: await loadData(repo),
     async reload() {
       app.data = await loadData(repo)
+    },
+    async refresh() {
+      await app.reload()
+      channel?.postMessage('changed')
+      redraw()
     },
     async save(changes, opts = {}) {
       if (changes.length === 0) return

@@ -28,4 +28,7 @@ describe('Begleittexte', () => {
       for (const [, key] of text.matchAll(/\{([^}]+)\}/g)) assert.ok(PLACEHOLDERS.includes(/** @type {any} */ (key)), key)
     }
   })
+  it('Namen aus dem Objekt-Unterbau sind keine Platzhalter', () => {
+    assert.equal(fillTemplate('{constructor} {toString} {kunde}', { kunde: 'Berger' }), '{constructor} {toString} Berger')
+  })
 })

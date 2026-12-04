@@ -211,7 +211,18 @@ export function renderOfficeInvoices(app) {
             filed ? null : el('button', { class: 'btn small', type: 'button', onpointerdown: prefetch, onclick: () => withPdf((r) => fileInvoices(app, [{ invoice: i, pdf: r }]).then(() => undefined)) }, 'Ablegen'),
             state === 'overdue' ? el('button', { class: 'btn small primary', type: 'button', onpointerdown: prefetch, onclick: remind }, lastReminder ? 'Nochmal erinnern' : 'Erinnerung schicken') : null,
             state === 'issued' || state === 'overdue' ? el('button', { class: 'btn small', type: 'button', onclick: () => paymentForm(app, i, slot) }, 'Zahlung erfassen') : null,
-            state === 'paid' ? el('button', { class: 'btn small', type: 'button', onclick: () => app.save(app.data.payments.filter((p) => p.invoiceId === i.id).map((p) => ({ store: 'payments', op: 'delete', id: p.id }))) }, 'Zahlung zurücknehmen') : null,
+            state === 'paid' ? el('button', {
+              class: 'btn small',
+              type: 'button',
+              onclick: async () => {
+                // Ein Fehltipp darf keine Zahlung kosten: mit Rückgängig.
+                const removed = app.data.payments.filter((p) => p.invoiceId === i.id)
+                await app.save(removed.map((p) => ({ store: 'payments', op: 'delete', id: p.id })))
+                app.notify(`Zahlung zu ${i.number} zurückgenommen.`, async () => {
+                  await app.save(removed.map((p) => ({ store: 'payments', op: 'put', record: p })))
+                })
+              },
+            }, 'Zahlung zurücknehmen') : null,
             state !== 'cancelled' && state !== 'cancellation' ? el('button', { class: 'btn small danger', type: 'button', onclick: () => cancelForm(app, i, slot) }, 'Stornieren') : null,
           )),
         slot,

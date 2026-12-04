@@ -31,10 +31,6 @@ const bottom = /** @type {HTMLElement} */ (document.querySelector('#bottomnav'))
 /**
  * Hinweisband oben: Fehler bleiben stehen, Hinweise lassen sich wegklicken.
  * @param {string} text
- * @param {'error' | 'info'} [kind]
- */
-/**
- * @param {string} text
  * @param {'error' | 'info' | 'warn'} [kind]
  * @returns {HTMLElement}
  */
@@ -159,6 +155,8 @@ async function start() {
   let persistent = true
   /** @type {import('./repo.js').Repo} */
   let repo
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let waitTimer
   try {
     // Hängt das Öffnen (ältere Version hält die Datenbank fest, das Ereignis
     // „blocked“ kommt nicht immer), nach kurzer Zeit erklären, was zu tun ist.
@@ -167,7 +165,7 @@ async function start() {
     const showWait = () => {
       wait.banner ??= addBanner('Die App wartet auf ihre Datenbank. Läuft sie noch woanders – als installierte App oder in einem anderen Tab? Bitte dort schließen (in der Übersicht der offenen Apps wegwischen), dann geht es hier von selbst weiter.', 'info')
     }
-    const waitTimer = setTimeout(showWait, 2500)
+    waitTimer = setTimeout(showWait, 2500)
     repo = await openIndexedDbRepo({
       deviceId: id,
       // Testmodus: eigene Datenbank, die echte bleibt unberührt.
@@ -182,6 +180,7 @@ async function start() {
     clearTimeout(waitTimer)
     wait.banner?.remove()
   } catch {
+    clearTimeout(waitTimer)
     persistent = false
     repo = createMemoryRepo({ deviceId: id })
     addBanner('Achtung: In diesem Browser können keine Daten gespeichert werden (privates Fenster oder gesperrte Website-Daten). Alles, was du jetzt eingibst, ist beim Schließen weg.')

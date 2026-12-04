@@ -6,7 +6,7 @@
 
 import { reminderState } from '../../backup.js'
 import { invoiceTotals } from '../../calc.js'
-import { addDays, formatDate, formatMoney, todayISO } from '../../format.js'
+import { addDays, formatDate, formatMoney, localDate, todayISO } from '../../format.js'
 import { issueInvoice, newOpenInvoice, nextInvoiceNumber, serviceRange, validateIssue } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
 import { compact, el, haptic } from '../dom.js'
@@ -38,11 +38,28 @@ const START = routeHash({ area: 'baustelle', screen: 'start', params: {} })
  */
 const linkButton = (href, label, cls = 'b-btn huge') => el('a', { class: cls, href, style: 'display:grid;place-items:center;text-decoration:none' }, label)
 
+/**
+ * Statt „gibt es nicht mehr“: Ist die Rechnung inzwischen erstellt (gerade eben
+ * oder in einem anderen Tab), dorthin weisen. Sonst ist sie gelöscht.
+ * @param {AppState} app
+ * @param {string} id
+ * @param {string} title
+ */
+function notOpen(app, id, title) {
+  const issued = app.data.invoices.find((i) => i.id === id && i.status === 'issued')
+  if (!issued) return el('section', { class: 'view' }, bar(app, title, START), el('p', {}, 'Diese offene Rechnung gibt es nicht mehr.'))
+  return el('section', { class: 'view' },
+    bar(app, title, START),
+    el('p', { class: 'b-q' }, `Rechnung ${issued.number ?? ''} ist erstellt.`),
+    linkButton(hash(id, 'fertig'), 'Zur fertigen Rechnung', 'b-btn primary huge'),
+    linkButton(START, 'Zur Startseite'))
+}
+
 /** @param {AppState} app @param {Route} route */
 export function renderDayEnd(app, route) {
   const id = route.params['id'] ?? ''
   const invoice = app.data.invoices.find((i) => i.id === id && i.status === 'open')
-  if (!invoice) return el('section', { class: 'view' }, bar(app, 'Rechnung', START), el('p', {}, 'Diese offene Rechnung gibt es nicht mehr.'))
+  if (!invoice) return notOpen(app, id, 'Rechnung')
   const customer = app.data.customers.find((c) => c.id === invoice.customerId)
   const mode = modeFor(app, invoice)
   const totals = invoiceTotals(invoice.positions, mode)
@@ -94,7 +111,7 @@ async function splitAtCutoff(app, invoice) {
 export function renderReview(app, route) {
   const id = route.params['id'] ?? ''
   const invoice = app.data.invoices.find((i) => i.id === id && i.status === 'open')
-  if (!invoice) return el('section', { class: 'view' }, bar(app, 'Rechnung prüfen', START), el('p', {}, 'Diese offene Rechnung gibt es nicht mehr.'))
+  if (!invoice) return notOpen(app, id, 'Rechnung prüfen')
   const customer = app.data.customers.find((c) => c.id === invoice.customerId)
   const root = el('section', { class: 'view' })
   const range = serviceRange(invoice.positions)
@@ -194,7 +211,7 @@ export async function renderDone(app, route) {
   const pdf = invoice.pdfId ? await app.repo.get('pdfs', invoice.pdfId) : null
   const shareText = fillTemplate(app.data.company.shareText, textValues(invoice, app.data.payments, todayISO()))
   const reminder = reminderState(app.data.app?.lastBackupAt ?? null, todayISO(), app.data.app?.backupEveryDays)
-  const days = app.data.app?.lastBackupAt ? Math.round((Date.parse(todayISO()) - Date.parse(app.data.app.lastBackupAt.slice(0, 10))) / 86_400_000) : null
+  const days = app.data.app?.lastBackupAt ? Math.round((Date.parse(todayISO()) - Date.parse(localDate(app.data.app.lastBackupAt))) / 86_400_000) : null
   const backupCard = el(
     'div',
     { class: 'b-card' },

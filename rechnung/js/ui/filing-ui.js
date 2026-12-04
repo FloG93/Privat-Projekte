@@ -5,7 +5,7 @@
  * vorher geladen.
  */
 
-import { formatDate } from '../format.js'
+import { formatDate, localDate } from '../format.js'
 import { SHARE_BATCH, fileChange, unfileChange, unfiledInvoices } from '../filing.js'
 import { el, haptic } from './dom.js'
 import { pdfBlob, pdfFileName, shareFiles } from './share.js'
@@ -45,7 +45,7 @@ export function filedText(app, invoice) {
   const entry = app.data.filing.filed[invoice.id]
   if (!entry) return null
   const how = entry.via === 'zip' ? 'im Archiv-ZIP' : entry.via === 'download' ? 'heruntergeladen' : 'abgelegt'
-  return `${how} am ${formatDate(entry.at.slice(0, 10))}`
+  return `${how} am ${formatDate(localDate(entry.at))}`
 }
 
 /**
