@@ -57,9 +57,12 @@ const HEAD_INK = /** @type {const} */ ([30, 30, 30])
  * @param {JsPdfConstructor} JsPdf
  * @param {PdfFonts} fonts
  * @param {any} [qrcodeLib] QR-Bibliothek (vendor/qrcode, global `qrcode`); fehlt sie, entfällt nur der GiroCode
+ * @param {{ testMark?: boolean }} [opts] `testMark`: Testmodus – Wasserzeichen auf jeder Seite, kein GiroCode
  * @returns {JsPdfDoc}
  */
-export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeLib = /** @type {any} */ (globalThis).qrcode) {
+export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeLib = /** @type {any} */ (globalThis).qrcode, opts = {}) {
+  // Testrechnungen dürfen nicht bezahlbar aussehen: kein GiroCode.
+  if (opts.testMark) model = { ...model, giroCode: null }
   const doc = new JsPdf({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true })
   doc.addFileToVFS('NotoSans-Regular.ttf', fonts.regular)
   doc.addFont('NotoSans-Regular.ttf', FONT, 'normal')
@@ -379,6 +382,21 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
       font(8, 'normal', MUTED)
       doc.text(`Seite ${page} von ${pages}`, RIGHT, FOOTER_RULE - 2.2, { align: 'right' })
     }
+    if (opts.testMark) drawTestMark()
   }
   return doc
+
+  /** Schräges Wasserzeichen über die Seite, halb durchsichtig (sonst sehr hell). */
+  function drawTestMark() {
+    const faint = doc.GState && doc.setGState ? new doc.GState({ opacity: 0.18 }) : null
+    if (faint) doc.setGState?.(faint)
+    doc.setFont(FONT, 'bold')
+    doc.setFontSize(46)
+    if (faint) doc.setTextColor(200, 30, 30)
+    else doc.setTextColor(245, 200, 200)
+    doc.text('TESTRECHNUNG', 105, 150, { align: 'center', angle: 35 })
+    doc.setFontSize(22)
+    doc.text('ungültig – nur zum Ausprobieren', 112, 168, { align: 'center', angle: 35 })
+    if (faint && doc.GState) doc.setGState?.(new doc.GState({ opacity: 1 }))
+  }
 }

@@ -117,6 +117,10 @@ importieren. Übernahme und Prüfliste: `rechnung-v2/ZUSAMMENFUEHREN.md`.
 Einstellungen (`js/ui/settings.js`, `#/einstellungen`, auf der Baustelle als
 Blatt) sammeln alles, was es nur einmal gibt (Firma, Rechnung, Texte,
 Darstellung, Sicherung, Über die App); Stammdaten = Kunden und Tätigkeiten.
+Testmodus: `rechnung/?test` (`js/test-mode.js`, `js/ui/test-mode-ui.js`) –
+eigene IndexedDB `rechnung-test` und eigener BroadcastChannel, Testdaten aus
+`js/demo-data.js` (auch Quelle für `rechnung-v2/js/seed.js`), PDFs mit
+Wasserzeichen und ohne GiroCode, geteilte Dateien/Texte als TEST markiert.
 E-Rechnung (XRechnung/ZUGFeRD) ist **nicht** eingebaut; Vorbereitung und
 Datenlücken: `rechnung/E-RECHNUNG.md`. Neue Speicher in `repo.js` → `DB_VERSION`
 hochzählen und in `backup.js` (Export, Zwischenstand, Einspielen) aufnehmen.

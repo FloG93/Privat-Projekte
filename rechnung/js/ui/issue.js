@@ -8,6 +8,7 @@ import { takeSnapshot } from '../backup.js'
 import { bytesToBase64, sha256Hex } from '../crypto.js'
 import { buildCancellation, issueInvoice } from '../model.js'
 import { renderInvoicePdf } from '../pdf.js'
+import { isTestMode } from '../test-mode.js'
 import { buildPdfModel } from '../pdf-model.js'
 import { loadPdfFonts } from '../pdf-fonts.js'
 import { jsPdf } from './dom.js'
@@ -24,7 +25,7 @@ import { jsPdf } from './dom.js'
  */
 export async function buildPdfRecord(invoice, original) {
   if (!invoice.company || !invoice.customer) throw new Error('Rechnung ohne Kopie von Firma und Kunde.')
-  const doc = renderInvoicePdf(buildPdfModel(invoice, original), invoice.company, invoice.customer, jsPdf(), await loadPdfFonts())
+  const doc = renderInvoicePdf(buildPdfModel(invoice, original), invoice.company, invoice.customer, jsPdf(), await loadPdfFonts(), undefined, { testMark: isTestMode() })
   const bytes = new Uint8Array(doc.output('arraybuffer'))
   return { id: `pdf-${invoice.id}`, invoiceId: invoice.id, sha256: await sha256Hex(bytes), data: bytesToBase64(bytes), bytes }
 }
