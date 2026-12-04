@@ -21,7 +21,7 @@ import { officeTabs } from './common.js'
  */
 export function backupReminder(app) {
   const last = app.data.app?.lastBackupAt ?? null
-  const state = reminderState(last, todayISO())
+  const state = reminderState(last, todayISO(), app.data.app?.backupEveryDays)
   if (!last) return { state, text: 'Es gibt noch keine Sicherung. Alles liegt nur in diesem Browser.' }
   const days = Math.round((Date.parse(todayISO()) - Date.parse(last.slice(0, 10))) / 86_400_000)
   const when = days <= 0 ? 'heute' : days === 1 ? 'gestern' : `vor ${days} Tagen (${formatDate(last.slice(0, 10))})`

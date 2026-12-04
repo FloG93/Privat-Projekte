@@ -12,11 +12,16 @@ describe('parseRoute', () => {
     assert.deepEqual(parseRoute('#/baustelle'), { area: 'baustelle', screen: 'start', params: {} })
     assert.deepEqual(parseRoute(''), { area: 'baustelle', screen: 'start', params: {} })
     assert.deepEqual(parseRoute('#/buero'), { area: 'buero', screen: 'rechnungen', params: {} })
-    assert.deepEqual(parseRoute('#/buero/stammdaten'), { area: 'buero', screen: 'stammdaten', params: { tab: 'firma' } })
+    assert.deepEqual(parseRoute('#/buero/stammdaten'), { area: 'buero', screen: 'stammdaten', params: { tab: 'kunden' } })
+    assert.deepEqual(parseRoute('#/einstellungen'), { area: 'einstellungen', screen: 'start', params: {} })
+    assert.deepEqual(parseRoute('#/einstellungen/rechnung'), { area: 'einstellungen', screen: 'gruppe', params: { section: 'rechnung' } })
   })
   it('Unbekanntes führt zum Start', () => {
     assert.deepEqual(parseRoute('#/irgendwas'), { area: 'baustelle', screen: 'start', params: {} })
-    assert.deepEqual(parseRoute('#/buero/stammdaten/hack'), { area: 'buero', screen: 'stammdaten', params: { tab: 'firma' } })
+    assert.deepEqual(parseRoute('#/buero/stammdaten/hack'), { area: 'buero', screen: 'stammdaten', params: { tab: 'kunden' } })
+  })
+  it('alte Adresse der Firmenangaben führt in die Einstellungen', () => {
+    assert.deepEqual(parseRoute('#/buero/stammdaten/firma'), { area: 'einstellungen', screen: 'gruppe', params: { section: 'firma' } })
   })
   it('Sonderzeichen in Kennungen', () => {
     const route = { area: /** @type {const} */ ('baustelle'), screen: 'kunde', params: { customerId: 'a/b c' } }

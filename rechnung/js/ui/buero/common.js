@@ -12,7 +12,7 @@ import { routeHash } from '../router.js'
 export function officeTabs(active) {
   const due = document.documentElement.dataset['backupDue'] === 'true'
   /** @type {[string, string, Record<string, string>][]} */
-  const tabs = [['rechnungen', 'Rechnungen', {}], ['statistik', 'Statistik', {}], ['stammdaten', 'Stammdaten', { tab: 'firma' }], ['sicherung', 'Sicherung', {}]]
+  const tabs = [['rechnungen', 'Rechnungen', {}], ['statistik', 'Statistik', {}], ['stammdaten', 'Stammdaten', { tab: 'kunden' }], ['sicherung', 'Sicherung', {}]]
   return el(
     'nav',
     { class: 'office-tabs', 'aria-label': 'Büro' },

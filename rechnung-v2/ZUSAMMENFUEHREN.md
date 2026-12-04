@@ -80,7 +80,9 @@ Test-Job `rechnung-v2` in `tests.yml`, Abschnitt in `CLAUDE.md`.
    Teilen per WhatsApp und per Mail: kommt der Begleittext mit? Sonst aus der
    Zwischenablage einfügen. Büro → überfällige Rechnung → „Erinnerung schicken“
    → Vermerk „Erinnert am …“, Rückgängig. Android: Vibrieren beim Speichern
-   (Stammdaten-Blatt → Vibrieren an/aus).
+   (Einstellungen → Darstellung → Vibrieren an/aus).
+   Einstellungen: Ampel oben antippen → springt ins Feld; Hell/Dunkel/Wie das
+   Handy; „Nach Update suchen“; Leiste unten mit vier Punkten auch mit Handschuh?
 3. Mit Handschuh: Knöpfe und Kacheln treffsicher? Lesbar in der Sonne (hell) und
    mit schwarzem Grund (dunkel)?
 4. Büro: Zahlung erfassen und zurücknehmen, Storno einer Testrechnung, Statistik,

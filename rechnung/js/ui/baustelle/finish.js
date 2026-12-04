@@ -192,7 +192,7 @@ export async function renderDone(app, route) {
   if (!invoice) return el('section', { class: 'view' }, bar(app, 'Fertig', START), el('p', {}, 'Diese Rechnung gibt es nicht.'))
   const pdf = invoice.pdfId ? await app.repo.get('pdfs', invoice.pdfId) : null
   const shareText = fillTemplate(app.data.company.shareText, textValues(invoice, app.data.payments, todayISO()))
-  const reminder = reminderState(app.data.app?.lastBackupAt ?? null, todayISO())
+  const reminder = reminderState(app.data.app?.lastBackupAt ?? null, todayISO(), app.data.app?.backupEveryDays)
   const days = app.data.app?.lastBackupAt ? Math.round((Date.parse(todayISO()) - Date.parse(app.data.app.lastBackupAt.slice(0, 10))) / 86_400_000) : null
   const backupCard = el(
     'div',

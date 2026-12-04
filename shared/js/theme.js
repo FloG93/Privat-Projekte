@@ -59,6 +59,29 @@ export function toggleTheme() {
 }
 
 /**
+ * Gewählte Einstellung inklusive „wie das System“.
+ * @returns {Theme | 'system'}
+ */
+export function themeChoice() {
+  return storedTheme() ?? 'system'
+}
+
+/**
+ * Setzt Hell, Dunkel oder „wie das System“ (vergisst dann die eigene Wahl).
+ * @param {Theme | 'system'} choice
+ */
+export function setTheme(choice) {
+  try {
+    if (choice === 'system') localStorage.removeItem(STORAGE_KEY)
+    else localStorage.setItem(STORAGE_KEY, choice)
+  } catch {
+    // Nicht merken können ist unschön, aber kein Fehler für den Nutzer.
+  }
+  if (choice === 'system') delete document.documentElement.dataset['theme']
+  else document.documentElement.dataset['theme'] = choice
+}
+
+/**
  * Hängt den Umschalter an einen Knopf und hält seine Beschriftung aktuell.
  * @param {HTMLElement | null} button
  */
