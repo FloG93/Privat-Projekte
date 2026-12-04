@@ -33,7 +33,7 @@ export async function seedTestData(app, deviceId) {
 export async function resetTestData(app, deviceId) {
   await app.repo.replaceAll({})
   await seedTestData(app, deviceId)
-  app.redraw()
+  await app.refresh()
   app.notify('Testdaten sind wieder wie am Anfang.')
 }
 
@@ -75,6 +75,6 @@ export function showTestBand(app, deviceId) {
     el('span', {}, el('b', {}, 'TESTMODUS'), ' · Testdaten, nichts davon ist echt'),
     el('span', { class: 'test-band-actions' },
       el('button', { type: 'button', onclick: () => confirmReset(app, deviceId) }, 'Zurücksetzen'),
-      el('a', { href: leaveTestModeHref() }, 'Beenden')))
+      el('a', { href: leaveTestModeHref(), onclick: (/** @type {MouseEvent} */ e) => { /** @type {HTMLAnchorElement} */ (e.currentTarget).href = leaveTestModeHref() } }, 'Beenden')))
   document.body.prepend(band)
 }

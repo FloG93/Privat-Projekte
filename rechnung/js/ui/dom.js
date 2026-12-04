@@ -117,6 +117,8 @@ export function jsPdf() {
  * @returns {() => void} schließt das Blatt
  */
 export function openSheet(content, onClose) {
+  // Doppeltipp: kein zweites Blatt direkt über dem ersten.
+  if (lastSheet && performance.now() - lastSheet.at < 400 && lastSheet.isOpen()) return lastSheet.close
   const root = document.querySelector('#sheet-root') ?? document.body
   const panel = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, el('div', { class: 'sheet-inner' }, content))
   const scrim = el('div', { class: 'scrim' })
@@ -138,7 +140,43 @@ export function openSheet(content, onClose) {
   root.append(scrim, panel)
   const first = panel.querySelector('input, select, textarea, button')
   if (first instanceof HTMLElement) first.focus()
+  lastSheet = { at: performance.now(), close, isOpen: () => open }
   return close
+}
+
+/** Zuletzt geöffnetes Blatt (für den Doppeltipp-Schutz in `openSheet`). */
+/** @type {{ at: number, close: () => void, isOpen: () => boolean } | null} */
+let lastSheet = null
+
+/**
+ * Knopf-Aktion mit Doppeltipp-Schutz: Solange sie läuft, sind weitere Tipps
+ * wirkungslos und der Knopf ist gesperrt (Handschuh, ruckelndes Handy). Mit
+ * `keep` bleibt er nach Erfolg gesperrt – für Aktionen, nach denen die Seite
+ * wechselt (sonst träfe ein später Tipp den noch stehenden Knopf).
+ * Gibt `run` `false` zurück (z. B. Eingabe fehlt), ist der Knopf sofort wieder frei.
+ * @template {any[]} A
+ * @param {(...args: A) => unknown} run
+ * @param {{ keep?: boolean }} [opts]
+ * @returns {(...args: A) => Promise<void>}
+ */
+export function once(run, opts = {}) {
+  let busy = false
+  return async (...args) => {
+    if (busy) return
+    busy = true
+    const event = args[0]
+    const button = event instanceof Event && event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null
+    if (button) button.disabled = true
+    let ok = false
+    try {
+      ok = (await run(...args)) !== false
+    } finally {
+      if (!ok || !opts.keep) {
+        busy = false
+        if (button) button.disabled = false
+      }
+    }
+  }
 }
 
 /** @type {ReturnType<typeof setTimeout> | undefined} */

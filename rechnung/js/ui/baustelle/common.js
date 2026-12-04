@@ -4,7 +4,7 @@
  */
 
 import { invoiceTotals, vatCents } from '../../calc.js'
-import { addDays, formatDate, formatMoney, todayISO } from '../../format.js'
+import { addDays, formatDate, formatMoney, localDate, todayISO } from '../../format.js'
 import { serviceRange } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
 import { el } from '../dom.js'
@@ -91,6 +91,6 @@ export function totalsBlock(app, invoice) {
  * @param {Invoice & { createdAt?: string }} invoice
  */
 export function openSince(invoice) {
-  const from = serviceRange(invoice.positions).from || (invoice.createdAt ?? '').slice(0, 10)
+  const from = serviceRange(invoice.positions).from || localDate(invoice.createdAt ?? '')
   return from ? formatDate(from).slice(0, 6) : 'heute'
 }

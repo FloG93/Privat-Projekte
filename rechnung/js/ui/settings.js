@@ -9,7 +9,7 @@
  */
 
 import { BACKUP_INTERVALS, reminderState } from '../backup.js'
-import { formatDate, formatIban, isValidIban, moneyInput, parseMoney, parseNum, todayISO } from '../format.js'
+import { formatDate, formatIban, isValidIban, localDate, moneyInput, parseMoney, parseNum, todayISO } from '../format.js'
 import { settingsIssues } from '../settings-check.js'
 import { setTheme, themeChoice } from '../../../shared/js/theme.js'
 import { chips } from './baustelle/master-sheet.js'
@@ -259,7 +259,7 @@ export function settingsBody(app, opts = {}) {
           }).node
         : el('small', { class: 'muted' }, 'Vibrieren beim Speichern gibt es nur auf Android-Handys.')),
     group('daten',
-      el('p', {}, last ? `Letzte Sicherung: ${formatDate(last.slice(0, 10))}` : 'Es gibt noch keine Sicherung.', state === 'ok' ? '' : el('b', { class: 'set-due' }, state === 'due' ? ' · fällig' : ' · überfällig')),
+      el('p', {}, last ? `Letzte Sicherung: ${formatDate(localDate(last))}` : 'Es gibt noch keine Sicherung.', state === 'ok' ? '' : el('b', { class: 'set-due' }, state === 'due' ? ' · fällig' : ' · überfällig')),
       go(routeHash({ area: 'buero', screen: 'sicherung', params: {} }), 'Zur Sicherung'),
       chips('An Sicherung erinnern', BACKUP_INTERVALS.map((d) => /** @type {[string, string]} */ ([String(d), d === 7 ? 'wöchentlich' : d === 14 ? 'alle 2 Wochen' : 'monatlich'])), String(BACKUP_INTERVALS.includes(/** @type {any} */ (every)) ? every : 7), (value) => {
         void saveDevice({ backupEveryDays: Number(value) }).then(() => app.redraw())

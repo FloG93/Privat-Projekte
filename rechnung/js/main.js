@@ -12,7 +12,7 @@ import { todayISO } from './format.js'
 import { newId } from './model.js'
 import { ImmutableError, NumberTakenError, createMemoryRepo, openIndexedDbRepo } from './repo.js'
 import { createAppState } from './ui/app-state.js'
-import { el, haptic, openSheet, toast } from './ui/dom.js'
+import { el, haptic, once, openSheet, toast } from './ui/dom.js'
 import { importLegacy } from './ui/import-legacy.js'
 import { showInstallHint, updateOfflineStatus } from './ui/install-hint.js'
 import { bottomNav } from './ui/bottom-nav.js'
@@ -30,10 +30,6 @@ const bottom = /** @type {HTMLElement} */ (document.querySelector('#bottomnav'))
 
 /**
  * Hinweisband oben: Fehler bleiben stehen, Hinweise lassen sich wegklicken.
- * @param {string} text
- * @param {'error' | 'info'} [kind]
- */
-/**
  * @param {string} text
  * @param {'error' | 'info' | 'warn'} [kind]
  * @returns {HTMLElement}
@@ -98,6 +94,22 @@ function applyTokens(area) {
   document.body.dataset['rt'] = `${area === 'baustelle' ? 'bs' : 'bu'}-${currentTheme() === 'dark' ? 'dunkel' : 'hell'}`
 }
 
+/**
+ * Schutz vor dem „Geistertipp“: Ein Doppeltipp auf „Speichern“ wechselt die
+ * Seite, und der zweite Tipp träfe sonst, was auf der neuen Seite an derselben
+ * Stelle steht (z. B. eine Position, die sich dann zum Ändern öffnet). Kurz
+ * nach einem Seitenwechsel zählen Tipps in der Seite deshalb nicht.
+ */
+const GHOST_MS = 600
+let pageShownAt = 0
+let shownRoute = ''
+main.addEventListener('click', (event) => {
+  if (event.isTrusted && performance.now() - pageShownAt < GHOST_MS) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}, true)
+
 let renderToken = 0
 /** @param {AppState} app */
 async function render(app) {
@@ -115,7 +127,13 @@ async function render(app) {
   bottom.replaceChildren(bottomNav(app, route))
   try {
     const node = await viewFor(route)(app, route)
-    if (token === renderToken) main.replaceChildren(node)
+    if (token === renderToken) {
+      main.replaceChildren(node)
+      // Nur ein echter Seitenwechsel zählt, nicht das Neuzeichnen derselben Seite.
+      const key = `${route.area}/${route.screen}/${JSON.stringify(route.params)}`
+      if (key !== shownRoute) pageShownAt = performance.now()
+      shownRoute = key
+    }
   } catch (error) {
     if (token === renderToken) {
       main.replaceChildren(el('section', { class: 'view' }, el('p', { class: 'card error', role: 'alert' }, `Fehler: ${error instanceof Error ? error.message : String(error)}`)))
@@ -130,7 +148,7 @@ async function render(app) {
  */
 function askTaxMode(app) {
   const date = el('input', { type: 'date', value: todayISO() })
-  const finish = async (/** @type {boolean} */ regular) => {
+  const finish = once(async (/** @type {boolean} */ regular) => {
     const company = app.data.company
     const taxPeriods = regular ? [...company.taxPeriods, { from: date.value || todayISO(), mode: /** @type {const} */ ('regular') }] : company.taxPeriods
     await app.save([
@@ -138,7 +156,7 @@ function askTaxMode(app) {
       { store: 'settings', op: 'put', record: { ...app.data.app, id: 'app', askedTaxMode: true } },
     ])
     close()
-  }
+  }, { keep: true })
   const close = openSheet(
     el(
       'div',
@@ -159,6 +177,8 @@ async function start() {
   let persistent = true
   /** @type {import('./repo.js').Repo} */
   let repo
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let waitTimer
   try {
     // Hängt das Öffnen (ältere Version hält die Datenbank fest, das Ereignis
     // „blocked“ kommt nicht immer), nach kurzer Zeit erklären, was zu tun ist.
@@ -167,7 +187,7 @@ async function start() {
     const showWait = () => {
       wait.banner ??= addBanner('Die App wartet auf ihre Datenbank. Läuft sie noch woanders – als installierte App oder in einem anderen Tab? Bitte dort schließen (in der Übersicht der offenen Apps wegwischen), dann geht es hier von selbst weiter.', 'info')
     }
-    const waitTimer = setTimeout(showWait, 2500)
+    waitTimer = setTimeout(showWait, 2500)
     repo = await openIndexedDbRepo({
       deviceId: id,
       // Testmodus: eigene Datenbank, die echte bleibt unberührt.
@@ -182,6 +202,7 @@ async function start() {
     clearTimeout(waitTimer)
     wait.banner?.remove()
   } catch {
+    clearTimeout(waitTimer)
     persistent = false
     repo = createMemoryRepo({ deviceId: id })
     addBanner('Achtung: In diesem Browser können keine Daten gespeichert werden (privates Fenster oder gesperrte Website-Daten). Alles, was du jetzt eingibst, ist beim Schließen weg.')

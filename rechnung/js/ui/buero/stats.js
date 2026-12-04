@@ -49,7 +49,7 @@ function monthChart(values, highlight) {
   for (let v = 0; v <= max; v += step) {
     const y = top + plot - (v / max) * plot
     ticks.push(svg('line', { x1: left - 2, x2: W, y1: y, y2: y, stroke: 'var(--line)', 'stroke-width': 1 }))
-    ticks.push(svg('text', { x: left - 5, y: y + 3.5, 'text-anchor': 'end' }, v >= 1000 ? `${v / 1000}k` : String(v)))
+    ticks.push(svg('text', { x: left - 5, y: y + 3.5, 'text-anchor': 'end' }, v >= 1000 ? `${String(v / 1000).replace('.', ',')}k` : String(v)))
   }
   const bars = values.flatMap((cents, i) => {
     const h = Math.max((cents / 100 / max) * plot, cents > 0 ? 1 : 0)

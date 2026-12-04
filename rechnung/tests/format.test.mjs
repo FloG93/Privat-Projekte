@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   addDays, daysText, formatDate, formatHours, formatIban, formatMoney, isValidDate, isValidIban, moneyInput,
-  parseHours, parseMoney, parseNum, roundHours, todayISO,
+  parseHours, parseMoney, parseNum, roundHours, todayISO, localDate,
 } from '../js/format.js'
 
 describe('parseNum', () => {
@@ -132,5 +132,20 @@ describe('daysText', () => {
   it('unterscheidet Einzahl und Mehrzahl', () => {
     assert.equal(daysText(1), '1 Tag')
     assert.equal(daysText(14), '14 Tage')
+  })
+})
+
+describe('localDate', () => {
+  it('Zeitpunkt kurz nach Mitternacht (Berlin) ist schon der neue Tag', () => {
+    // Läuft in jeder Zeitzone: Erwartung aus derselben Umrechnung wie die App.
+    const at = '2026-12-04T23:30:00.000Z'
+    const local = new Date(at)
+    const expected = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-${String(local.getDate()).padStart(2, '0')}`
+    assert.equal(localDate(at), expected)
+    if (new Date('2026-12-04T23:30:00Z').getTimezoneOffset() === -60) assert.equal(localDate(at), '2026-12-05')
+  })
+  it('reines Datum bleibt, Unsinn wird gekürzt', () => {
+    assert.equal(localDate('2026-12-04'), '2026-12-04')
+    assert.equal(localDate('kaputt-und-lang'), 'kaputt-und')
   })
 })

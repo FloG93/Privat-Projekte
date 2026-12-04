@@ -4,6 +4,7 @@
  * die Rechnung offen ist.
  */
 
+import { lineCents } from '../../calc.js'
 import { addDays, formatHours, formatMoney, todayISO } from '../../format.js'
 import { quantityStep, roundQuantity } from '../../model.js'
 import { el, openSheet } from '../dom.js'
@@ -65,7 +66,7 @@ export function openPositionEdit(app, invoice, position) {
       el('div', { class: 'b-chips', role: 'group', 'aria-label': 'Datum' },
         el('button', { type: 'button', 'aria-pressed': String(p.date === today), onclick: () => { p.date = today; draw() } }, 'Heute'),
         el('button', { type: 'button', 'aria-pressed': String(p.date === addDays(today, -1)), onclick: () => { p.date = addDays(today, -1); draw() } }, 'Gestern')),
-      el('p', { class: 'muted' }, `Betrag netto: ${formatMoney(Math.round(p.quantity * p.unitCents))}`),
+      el('p', { class: 'muted' }, `Betrag netto: ${formatMoney(lineCents(p.quantity, p.unitCents))}`),
       el('button', { class: 'b-btn primary', type: 'button', disabled: p.quantity <= 0, onclick: save }, 'Fertig'),
       confirming
         ? el('div', { class: 'card error stack' },

@@ -6,7 +6,7 @@
 import { lineCents } from '../../calc.js'
 import { formatHours, formatMoney, todayISO } from '../../format.js'
 import { lastIssuedFor, repeatPositions } from '../../model.js'
-import { el, openSheet } from '../dom.js'
+import { el, once, openSheet } from '../dom.js'
 import { routeHash } from '../router.js'
 import { bar, dayLabel, totalsBlock } from './common.js'
 
@@ -48,10 +48,12 @@ function renameSheet(app, invoice) {
       el('button', {
         class: 'b-btn primary',
         type: 'button',
-        onclick: async () => {
-          await app.save([{ store: 'invoices', op: 'put', record: { ...invoice, title: field.value.trim() } }])
+        onclick: once(async () => {
+          // Frisch lesen: Die Rechnung kann sich seit dem Öffnen geändert haben.
+          const current = app.data.invoices.find((i) => i.id === invoice.id) ?? invoice
+          await app.save([{ store: 'invoices', op: 'put', record: { ...current, title: field.value.trim() } }])
           close()
-        },
+        }, { keep: true }),
       }, 'Speichern'),
     ),
   )
@@ -107,14 +109,14 @@ export function renderInvoice(app, route) {
       ? el('button', {
           class: 'b-btn huge',
           type: 'button',
-          onclick: async () => {
+          onclick: once(async () => {
             const copies = repeatPositions(last, app.data.catalog, today)
             await app.save([{ store: 'invoices', op: 'put', record: { ...invoice, positions: copies } }])
             app.notify(`${copies.length} Positionen wie beim letzten Mal übernommen – Mengen prüfen.`, async () => {
               const current = app.data.invoices.find((i) => i.id === invoice.id)
               if (current) await app.save([{ store: 'invoices', op: 'put', record: { ...current, positions: current.positions.filter((p) => !copies.some((c) => c.id === p.id)) } }])
             })
-          },
+          }, { keep: true }),
         }, '↻ Wie beim letzten Mal')
       : null,
     list,

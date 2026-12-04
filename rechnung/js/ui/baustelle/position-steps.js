@@ -8,7 +8,7 @@ import { lineCents } from '../../calc.js'
 import { addDays, formatHours, formatMoney, moneyInput, parseMoney, todayISO } from '../../format.js'
 import { defaultsForKind, helperPosition, helperRate, newId, positionFromEntry, quantityStep, quickQuantities } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
-import { el, haptic } from '../dom.js'
+import { el, haptic, once } from '../dom.js'
 import { routeHash } from '../router.js'
 import { bar, grossOf } from './common.js'
 import { KIND_LABELS, UNITS } from './master-sheet.js'
@@ -71,7 +71,7 @@ export function renderKind(app, route) {
 export function renderPick(app, route) {
   const id = route.params['id'] ?? ''
   const kind = /** @type {PositionKind} */ (route.params['kind'])
-  if (!openInvoice(app, id) || !(kind in KIND_LABELS)) return missing(app)
+  if (!openInvoice(app, id) || !Object.hasOwn(KIND_LABELS, kind)) return missing(app)
   const mode = taxModeAt(app.data.company.taxPeriods, todayISO())
   const entries = app.data.catalog.filter((e) => e.kind === kind).sort((a, b) => a.text.localeCompare(b.text, 'de'))
   return el(
@@ -104,7 +104,7 @@ export function renderPick(app, route) {
 export function renderFree(app, route) {
   const id = route.params['id'] ?? ''
   const kind = /** @type {PositionKind} */ (route.params['kind'])
-  if (!openInvoice(app, id) || !(kind in KIND_LABELS)) return missing(app)
+  if (!openInvoice(app, id) || !Object.hasOwn(KIND_LABELS, kind)) return missing(app)
   const defaults = defaultsForKind(kind)
   let unit = defaults.unit
   const text = el('input', { type: 'text', autocomplete: 'off' })
@@ -152,15 +152,37 @@ export function renderFree(app, route) {
  * @param {boolean} withHelper
  */
 async function savePositions(app, draft, withHelper) {
+  // Doppeltipp: Nach dem Speichern zeichnet die App den Schritt kurz neu, bevor
+  // sie zur Rechnung wechselt – ein zweiter Tipp darf die Position nicht
+  // ein zweites Mal anhängen. Der Entwurf ist nach dem Speichern gelöscht.
+  if (positionSaving || !loadPositionDraft(draft.invoiceId)) return
   const invoice = openInvoice(app, draft.invoiceId)
   if (!invoice) return
+  positionSaving = true
+  try {
+    await savePositionsNow(app, draft, withHelper, invoice)
+  } finally {
+    positionSaving = false
+  }
+}
+
+/** Läuft gerade ein Speichern einer Position? */
+let positionSaving = false
+
+/**
+ * @param {AppState} app
+ * @param {PositionDraft} draft
+ * @param {boolean} withHelper
+ * @param {import('../../model.js').Invoice} invoice
+ */
+async function savePositionsNow(app, draft, withHelper, invoice) {
   const own = positionFromEntry(draft.entry, draft.quantity, draft.date)
   const catalogEntry = app.data.catalog.find((e) => e.id === draft.entry.id) ?? null
   const added = withHelper ? [own, helperPosition(own, draft.helperCount, draft.helperHours, helperRate(catalogEntry, app.data.company))] : [own]
   /** @type {import('../../repo.js').Change[]} */
   const changes = [{ store: 'invoices', op: 'put', record: { ...invoice, positions: [...invoice.positions, ...added] } }]
   if (draft.newEntry) changes.push({ store: 'catalog', op: 'put', record: draft.entry })
-  await app.save(changes)
+  await app.save(changes, { redraw: false })
   haptic(app)
   clearPositionDraft()
   location.hash = hash(draft.invoiceId, 'rechnung')
@@ -279,18 +301,18 @@ export function renderHelper(app, route) {
         class: 'b-btn primary huge',
         type: 'button',
         disabled: hours <= 0,
-        onclick: async () => {
+        onclick: once(async () => {
           if (rate === 0) {
             const cents = parseMoney(rateInput.value)
             if (cents === null || cents === 0) {
               error.textContent = 'Bitte den Stundensatz für Helfer eintragen.'
               error.hidden = false
-              return
+              return false
             }
-            await app.save([{ store: 'settings', op: 'put', record: { ...app.data.company, id: 'company', helperRateCents: cents } }])
+            await app.save([{ store: 'settings', op: 'put', record: { ...app.data.company, id: 'company', helperRateCents: cents } }], { redraw: false })
           }
           await savePositions(app, draft, true)
-        },
+        }, { keep: true }),
       }, 'Speichern'),
     )
     if (rate === 0 && app.data.company.helperRateCents > 0) rateInput.value = moneyInput(app.data.company.helperRateCents)

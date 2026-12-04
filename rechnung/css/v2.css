@@ -299,10 +299,14 @@ a.b-btn {
 .b-chips {
   gap: var(--gap);
 }
+/* Gleich breite Knöpfe je Zeile, aber nie schmaler als ihr Text: Passt eine
+ * Reihe nicht (z. B. 8 Einheiten auf dem Handy), bricht sie um, statt dass die
+ * Beschriftungen ineinanderlaufen. */
 .b-chips button {
   flex: 1 1 0;
-  min-width: 0;
+  min-width: max-content;
   min-height: var(--chip-h);
+  white-space: nowrap;
   border: var(--bw) solid var(--line-strong);
   background: transparent;
   font-weight: 600;
@@ -357,6 +361,9 @@ a.b-btn {
 }
 .b-hero b {
   font: 600 clamp(2.2rem, 13vw, 3.4rem) / 1.05 var(--font-num);
+  /* Ziffern sind etwa 0,62 em breit: bei langen Beträgen so klein, dass es passt. */
+  font-size: min(clamp(2.2rem, 13vw, 3.4rem), calc((100vw - 3rem) / (var(--chars, 8) * 0.62)));
+  min-width: 0;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
@@ -997,4 +1004,24 @@ input[aria-invalid='true'] {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
+}
+
+/* Lange Namen (Kunde, Tätigkeit, Rechnungstitel) brechen um, statt aus ihrer
+ * Zeile zu ragen – auch einzelne lange Wörter wie „Heckenschnitt“ auf 320 px. */
+.b-pos > *,
+.b-tile b,
+.b-tile span,
+.b-bar h1,
+.invoice-head strong,
+.card summary,
+.level b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.b-val,
+.b-hero span,
+.b-sum span,
+.b-card b,
+.b-card span {
+  overflow-wrap: anywhere;
 }

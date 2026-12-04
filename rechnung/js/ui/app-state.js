@@ -50,6 +50,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {boolean} persistent false, wenn nur im Arbeitsspeicher gespeichert wird
  * @property {Data} data
  * @property {() => Promise<void>} reload
+ * @property {() => Promise<void>} refresh nach Änderungen an der Ablage vorbei (Einspielen, Zwischenstand): neu laden, andere Tabs benachrichtigen, neu zeichnen
  * @property {(changes: Change[], opts?: { redraw?: boolean, purge?: boolean }) => Promise<void>} save Schreiben; `redraw: false` beim Tippen in Formularfeldern (Fokus bleibt), `purge` nur fürs Löschen nach Fristablauf
  * @property {(text: string, undo?: () => Promise<void>) => void} notify
  * @property {() => void} redraw
@@ -91,6 +92,11 @@ export async function createAppState({ repo, persistent, redraw, notify, afterSa
     async reload() {
       app.data = await loadData(repo)
     },
+    async refresh() {
+      await app.reload()
+      channel?.postMessage('changed')
+      redraw()
+    },
     async save(changes, opts = {}) {
       if (changes.length === 0) return
       try {
@@ -102,7 +108,10 @@ export async function createAppState({ repo, persistent, redraw, notify, afterSa
       await app.reload()
       channel?.postMessage('changed')
       if (opts.redraw !== false) redraw()
-      await afterSave?.()
+      // Zwischenstand u. Ä. im Hintergrund: Die Eingabe ist schon gespeichert.
+      // Würde hier gewartet und scheiterte es (Speicher knapp), hieße es
+      // „nicht gespeichert“ – ein zweiter Tipp legte dann alles doppelt an.
+      if (afterSave) void afterSave().catch(() => {})
     },
     notify,
     redraw,

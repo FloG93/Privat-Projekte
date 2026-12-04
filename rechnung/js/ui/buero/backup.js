@@ -6,8 +6,8 @@
 
 import { backupFileName, exportAll, readBackupFile, reminderState, restoreAll, restoreSnapshot, verifyPayload } from '../../backup.js'
 import { WrongPasswordError, encryptJson } from '../../crypto.js'
-import { formatDate, todayISO } from '../../format.js'
-import { compact, el, openSheet } from '../dom.js'
+import { formatDate, localDate, todayISO } from '../../format.js'
+import { compact, el, once, openSheet } from '../dom.js'
 import { restoreLegacy } from '../import-legacy.js'
 import { shareFile } from '../share.js'
 import { officeTabs } from './common.js'
@@ -26,8 +26,9 @@ export function backupReminder(app) {
   const last = app.data.app?.lastBackupAt ?? null
   const state = reminderState(last, todayISO(), app.data.app?.backupEveryDays)
   if (!last) return { state, text: 'Es gibt noch keine Sicherung. Alles liegt nur in diesem Browser.' }
-  const days = Math.round((Date.parse(todayISO()) - Date.parse(last.slice(0, 10))) / 86_400_000)
-  const when = days <= 0 ? 'heute' : days === 1 ? 'gestern' : `vor ${days} Tagen (${formatDate(last.slice(0, 10))})`
+  const day = localDate(last)
+  const days = Math.round((Date.parse(todayISO()) - Date.parse(day)) / 86_400_000)
+  const when = days <= 0 ? 'heute' : days === 1 ? 'gestern' : `vor ${days} Tagen (${formatDate(day)})`
   return { state, text: `Letzte Sicherung ${when}.${state === 'overdue' ? ' Bitte jetzt sichern.' : ''}` }
 }
 
@@ -68,7 +69,7 @@ export async function renderOfficeBackup(app) {
   const checkPw = el('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Passwort der Sicherung' })
   const checkStatus = el('div', { 'aria-live': 'polite' })
 
-  const create = async () => {
+  const create = once(async () => {
     if (pw1.value.length < 8) {
       createStatus.textContent = 'Bitte ein Passwort mit mindestens 8 Zeichen wählen.'
       return
@@ -90,7 +91,7 @@ export async function renderOfficeBackup(app) {
     } catch (error) {
       createStatus.textContent = `Sicherung fehlgeschlagen: ${message(error)}`
     }
-  }
+  })
 
   /** @param {boolean} apply */
   const readAndMaybeApply = async (apply) => {
@@ -113,8 +114,7 @@ export async function renderOfficeBackup(app) {
         }
         confirmRestore(summary, async () => {
           const { keptIssued } = await restoreAll(app.repo, result.payload)
-          await app.reload()
-          app.redraw()
+          await app.refresh()
           app.notify(`Sicherung eingespielt. Der vorherige Stand liegt als Zwischenstand bereit.${keptIssued.length > 0 ? ` Neuere Rechnungen bleiben: ${keptIssued.join(', ')}.` : ''}`)
         })
       } else {
@@ -124,7 +124,7 @@ export async function renderOfficeBackup(app) {
         }
         confirmRestore('alte Sicherung der ersten Fassung', async () => {
           const { warnings, keptIssued } = await restoreLegacy(app, result.raw, app.data.app?.deviceId ?? 'gerät')
-          app.redraw()
+          await app.refresh()
           app.notify(`Alte Sicherung übernommen.${keptIssued.length > 0 ? ` Neuere Rechnungen bleiben: ${keptIssued.join(', ')}.` : ''}${warnings.length > 0 ? ` ${warnings.length} Hinweise.` : ''}`)
         })
       }
@@ -164,8 +164,7 @@ export async function renderOfficeBackup(app) {
         onclick: async () => {
           close()
           const { keptIssued } = await restoreSnapshot(app.repo, snapshot.id)
-          await app.reload()
-          app.redraw()
+          await app.refresh()
           app.notify(`Zwischenstand zurückgeholt.${keptIssued.length > 0 ? ` Erstellte Rechnungen bleiben: ${keptIssued.join(', ')}.` : ''}`)
         },
       }, 'Zurückholen'),
@@ -269,20 +268,23 @@ function archiveCard(app) {
       const mark = el('button', {
         class: 'btn small',
         type: 'button',
-        onclick: async () => {
+        onclick: once(async () => {
           await app.save([fileChange(app.data.filing, toMark, 'zip')])
           app.notify(`${toMark.length} ${toMark.length === 1 ? 'Rechnung' : 'Rechnungen'} als abgelegt vermerkt.`)
-        },
+        }, { keep: true }),
       }, `ZIP liegt sicher – ${toMark.length} als abgelegt vermerken`)
+      const markNote = el('p', { class: 'muted' })
       const save = el('button', {
         class: 'btn primary',
         type: 'button',
-        onclick: async () => {
+        onclick: once(async () => {
           const result = await shareFile(blob, archive.fileName)
           if (result === 'cancelled') return
           save.textContent = result === 'shared' ? '✓ Geteilt' : '✓ Heruntergeladen'
-          if (toMark.length > 0) status.append(el('p', { class: 'muted' }, result === 'downloaded' ? 'Die ZIP liegt jetzt im Download-Ordner. Erst wenn sie in Drive, auf einem USB-Stick o. Ä. liegt, gilt sie als abgelegt:' : 'Wenn die ZIP angekommen ist:'), mark)
-        },
+          if (toMark.length === 0) return
+          markNote.textContent = result === 'downloaded' ? 'Die ZIP liegt jetzt im Download-Ordner. Erst wenn sie in Drive, auf einem USB-Stick o. Ä. liegt, gilt sie als abgelegt:' : 'Wenn die ZIP angekommen ist:'
+          if (!mark.isConnected) status.append(markNote, mark)
+        }),
       }, `ZIP speichern (${mb} MB)`)
       status.replaceChildren(...compact(
         el('p', { class: archive.problems.length > 0 ? 'muted' : 'ok-line' }, `${archive.problems.length > 0 ? '' : '✓ '}${archive.included.length} PDFs geprüft und gepackt, dazu Rechnungsliste (Excel) und Prüfsummen.`),
