@@ -8,9 +8,10 @@
 import { filingOverdue } from './filing.js'
 import { currentTheme, wireThemeToggle } from '../../shared/js/theme.js'
 import { reminderState, shouldSnapshot, takeSnapshot } from './backup.js'
-import { todayISO } from './format.js'
+import { localDate, todayISO } from './format.js'
 import { newId } from './model.js'
 import { ImmutableError, NumberTakenError, createMemoryRepo, openIndexedDbRepo } from './repo.js'
+import { createNasSync, NAS_KEY } from './nas.js'
 import { createAppState } from './ui/app-state.js'
 import { el, haptic, once, openSheet, toast } from './ui/dom.js'
 import { importLegacy } from './ui/import-legacy.js'
@@ -228,9 +229,21 @@ async function start() {
       snapshotting = false
     }
   }
+  // NAS-Ablage: kurz nach der letzten Änderung sichern, nicht bei jedem Tastendruck.
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let nasTimer
+  const nasNow = () => {
+    clearTimeout(nasTimer)
+    nasTimer = undefined
+    if (app.nas?.config()) void app.nas.sync()
+  }
+  const nasLater = (ms = 15_000) => {
+    clearTimeout(nasTimer)
+    nasTimer = setTimeout(nasNow, ms)
+  }
   /** @type {AppState} */
   const app = await createAppState({
-    afterSave: () => afterSave(app),
+    afterSave: () => { nasLater(); return afterSave(app) },
     repo,
     persistent,
     redraw: () => void render(app),
@@ -242,6 +255,19 @@ async function start() {
     },
     ...(test ? { channelName: TEST_CHANNEL } : {}),
   })
+  if (persistent) {
+    app.nas = createNasSync({
+      repo,
+      storage: localStorage,
+      storageKey: test ? `${NAS_KEY}.test` : NAS_KEY,
+      lock: async (run) => (navigator.locks ? await navigator.locks.request('rechnung-nas', run) : run()),
+      onSynced: async (at) => {
+        // Zählt als Sicherung, sonst erinnerte die App trotzdem. Einmal am Tag genügt.
+        if (localDate(at) === localDate(app.data.app?.lastBackupAt ?? '')) return
+        await app.save([{ store: 'settings', op: 'put', record: { ...app.data.app, id: 'app', lastBackupAt: at } }], { redraw: false })
+      },
+    })
+  }
   if (test) showTestBand(app, id)
   // Alles, was sonst unbemerkt scheitern würde, wenigstens melden.
   addEventListener('unhandledrejection', (event) => {
@@ -311,6 +337,17 @@ async function start() {
   ;/** @type {any} */ (window).__rechnungReady = true
   document.querySelector('.boot-guard')?.remove()
   hideSplash()
+  nasLater(3000)
+  addEventListener('online', () => nasLater(2000))
+  document.addEventListener('visibilitychange', () => {
+    // Beim Weglegen des Handys sofort, was noch wartet; beim Wiederkommen nachsehen.
+    if (document.visibilityState === 'hidden') { if (nasTimer !== undefined) nasNow() } else nasLater(3000)
+  })
+  // Kein Netz oder NAS aus: ab und zu von selbst wieder versuchen, solange die App offen ist.
+  setInterval(() => {
+    const kind = app.nas?.config()?.error?.kind
+    if (document.visibilityState === 'visible' && kind && ['offline', 'full', 'other'].includes(kind)) nasNow()
+  }, 10 * 60_000)
   if (!app.data.app?.logCompacted) {
     // Einmalig: PDFs aus alten Protokolleinträgen nehmen (lagen doppelt).
     // Scheitert es, bleibt alles, wie es ist, und der nächste Start versucht es wieder.
