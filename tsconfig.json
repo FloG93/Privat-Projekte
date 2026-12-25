@@ -29,5 +29,6 @@
   // seit Monaten laufen – ohne dass es jemand verlangt hat. Neue Projekte und
   // alles, was neu dazukommt, wird geprüft; Bestand nicht. Neue Dateien in
   // diesen Ordnern bitte trotzdem mit Typen schreiben.
-  "exclude": ["raum", "poster"]
+  // rechnung-ablage läuft in Node (http, fs …); dafür bräuchte es @types/node.
+  "exclude": ["raum", "poster", "rechnung-ablage"]
 }

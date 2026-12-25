@@ -14,6 +14,8 @@ import { officeTabs } from './common.js'
 import { archiveInvoices, archiveYears, buildArchive } from '../../archive.js'
 import { fileChange, unfiledInvoices } from '../../filing.js'
 import { unfiledBanner } from '../filing-ui.js'
+import { nasStatus } from '../nas-ui.js'
+import { routeHash } from '../router.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
 
@@ -186,6 +188,7 @@ export async function renderOfficeBackup(app) {
     el('h1', {}, 'Sicherung'),
     levelsOverview(app, reminder, persisted),
     archiveCard(app),
+    nasCard(app),
     el('div', { class: 'card stack' },
       el('h2', {}, '2 · Verschlüsselte Komplettsicherung'),
       el('div', { class: `banner-line ${reminder.state}` }, reminder.text),
@@ -219,6 +222,20 @@ export async function renderOfficeBackup(app) {
       el('small', {}, 'Auf dem iPhone ist die Installation (Teilen → Zum Home-Bildschirm) Pflicht: Sonst löscht Safari die Daten nach 7 Tagen ohne Nutzung.')),
   ))
   return root
+}
+
+/**
+ * Kurzer Stand der NAS-Ablage; eingerichtet wird sie in den Einstellungen.
+ * @param {AppState} app
+ * @returns {HTMLElement | null}
+ */
+function nasCard(app) {
+  if (!app.nas) return null
+  const status = nasStatus(app.nas)
+  return el('div', { class: 'card stack' },
+    el('h2', {}, 'Automatisch aufs eigene NAS'),
+    el('p', { class: status ? (status.ok ? 'ok-line' : 'card error') : 'muted' }, status?.text ?? 'Sichert ohne Zutun auf dein NAS oder einen eigenen Server, verschlüsselt. Ersetzt Punkt 2, sobald es läuft.'),
+    el('a', { class: 'btn', href: routeHash({ area: 'einstellungen', screen: 'gruppe', params: { section: 'nas' } }) }, status ? 'NAS-Ablage öffnen' : 'Einrichten'))
 }
 
 /**

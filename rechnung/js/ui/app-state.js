@@ -55,6 +55,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {() => Promise<void>} refresh nach Änderungen an der Ablage vorbei (Einspielen, Zwischenstand): neu laden, andere Tabs benachrichtigen, neu zeichnen
  * @property {(changes: Change[], opts?: { redraw?: boolean, purge?: boolean, forget?: boolean }) => Promise<void>} save Schreiben; `redraw: false` beim Tippen in Formularfeldern (Fokus bleibt), `purge` nur fürs Löschen nach Fristablauf, `forget` leert auch die Kopien im Protokoll
  * @property {(text: string, undo?: () => Promise<void>) => void} notify
+ * @property {import('../nas.js').NasSync} [nas] automatische Sicherung aufs eigene NAS; fehlt ohne dauerhaften Speicher
  * @property {() => void} redraw
  * @property {() => void} close Tab-Abgleich beenden
  */

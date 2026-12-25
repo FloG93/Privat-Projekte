@@ -62,6 +62,16 @@ jobs:
           node-version: 22
       - run: npm run test:rechnung-v2
 
+  rechnung-ablage:
+    name: Rechnung-Ablage – Server und App zusammen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run test:rechnung-ablage
+
   links:
     name: Verweise und Pfade prüfen
     runs-on: ubuntu-latest
