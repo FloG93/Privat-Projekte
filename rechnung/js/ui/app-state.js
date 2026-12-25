@@ -28,6 +28,8 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {string} [migrationError]
  * @property {boolean} [askedTaxMode]
  * @property {string} [lastBackupAt]
+ * @property {{ at: string, name: string }} [savedBackup] Sicherung liegt nur auf diesem Gerät; zählt erst, wenn bestätigt ist, dass sie woanders liegt
+ * @property {boolean} [logCompacted] PDF-Inhalte sind aus alten Protokolleinträgen entfernt
  * @property {string} [lastSnapshotAt]
  * @property {string} [installHintDismissedAt]
  * @property {boolean} [haptics] kurz vibrieren beim Speichern (Android), Vorgabe an
@@ -51,7 +53,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {Data} data
  * @property {() => Promise<void>} reload
  * @property {() => Promise<void>} refresh nach Änderungen an der Ablage vorbei (Einspielen, Zwischenstand): neu laden, andere Tabs benachrichtigen, neu zeichnen
- * @property {(changes: Change[], opts?: { redraw?: boolean, purge?: boolean }) => Promise<void>} save Schreiben; `redraw: false` beim Tippen in Formularfeldern (Fokus bleibt), `purge` nur fürs Löschen nach Fristablauf
+ * @property {(changes: Change[], opts?: { redraw?: boolean, purge?: boolean, forget?: boolean }) => Promise<void>} save Schreiben; `redraw: false` beim Tippen in Formularfeldern (Fokus bleibt), `purge` nur fürs Löschen nach Fristablauf, `forget` leert auch die Kopien im Protokoll
  * @property {(text: string, undo?: () => Promise<void>) => void} notify
  * @property {() => void} redraw
  * @property {() => void} close Tab-Abgleich beenden
@@ -100,7 +102,7 @@ export async function createAppState({ repo, persistent, redraw, notify, afterSa
     async save(changes, opts = {}) {
       if (changes.length === 0) return
       try {
-        await repo.apply(changes, opts.purge ? { purge: true } : {})
+        await repo.apply(changes, { ...(opts.purge ? { purge: true } : {}), ...(opts.forget ? { forget: true } : {}) })
       } catch (error) {
         onError?.(error)
         throw error

@@ -10,6 +10,12 @@
  * Erstellte Rechnungen (`status: 'issued'`) sind unveränderbar. Nur das
  * Löschen nach Ablauf der Aufbewahrungsfrist (`purge`) darf sie entfernen.
  *
+ * Das Protokoll merkt sich PDFs nur mit Prüfwert, nicht mit Inhalt: Sie ändern
+ * sich nie und liegen schon im Speicher `pdfs` – sonst wäre jede Sicherung
+ * doppelt so groß. Beim endgültigen Löschen werden auch die Kopien im Protokoll
+ * (und in den Zwischenständen) geleert; die Einträge selbst bleiben, damit
+ * `seq` lückenlos ist.
+ *
  * Zwei Umsetzungen mit gleichem Verhalten: im Arbeitsspeicher (Tests, und als
  * Notlösung, wenn der Browser keine IndexedDB erlaubt) und in IndexedDB.
  */
@@ -23,7 +29,12 @@ export const STORES = /** @type {const} */ (['settings', 'customers', 'catalog',
 /** @typedef {{ id: string } & Record<string, any>} StoredRecord */
 /** @typedef {{ store: StoreName, op: 'put' | 'delete', record?: Record<string, any>, id?: string }} Change */
 /** @typedef {{ seq: number, at: string, deviceId: string, store: string, id: string, op: 'put' | 'delete', rev: number, data: StoredRecord | null }} LogEntry */
-/** @typedef {{ log?: boolean, purge?: boolean }} ApplyOptions */
+/**
+ * @typedef {object} ApplyOptions
+ * @property {boolean} [log] `false`: kein Protokolleintrag
+ * @property {boolean} [purge] endgültig löschen: auch erstellte Rechnungen, samt Kopien in Protokoll und Zwischenständen
+ * @property {boolean} [forget] Kopien der gelöschten Datensätze im Protokoll leeren (Zwischenstände bleiben als Schutz vor Versehen)
+ */
 
 /**
  * @typedef {object} Repo
@@ -32,8 +43,52 @@ export const STORES = /** @type {const} */ (['settings', 'customers', 'catalog',
  * @property {(changes: Change[], opts?: ApplyOptions) => Promise<void>} apply
  * @property {(seq: number) => Promise<LogEntry[]>} logSince
  * @property {(stores: Partial<Record<StoreName, any[]>>) => Promise<void>} replaceAll
+ * @property {() => Promise<number>} compactLog entfernt PDF-Inhalte aus alten Protokolleinträgen; liefert, wie viele es waren
  * @property {() => void} close
  */
+
+/**
+ * Protokolleintrag ohne PDF-Inhalt; alle anderen Einträge unverändert.
+ * @param {any} entry
+ * @returns {any}
+ */
+export function slimLogEntry(entry) {
+  if (entry?.store !== 'pdfs' || entry.data?.data === undefined) return entry
+  const { data: _content, ...rest } = entry.data
+  void _content
+  return { ...entry, data: rest }
+}
+
+/**
+ * Prüft, ob ein Datensatz zu den gelöschten gehört: er selbst oder etwas, das
+ * an einem gelöschten Kunden oder einer gelöschten Rechnung hängt.
+ * @param {readonly Change[]} changes
+ * @returns {(store: string, id: string, record: any) => boolean}
+ */
+function goneBy(changes) {
+  const gone = new Set(changes.filter((c) => c.op === 'delete').map((c) => `${c.store}\u0000${c.id}`))
+  return (store, id, record) =>
+    gone.has(`${store}\u0000${id}`) ||
+    (typeof record?.customerId === 'string' && gone.has(`customers\u0000${record.customerId}`)) ||
+    (typeof record?.invoiceId === 'string' && gone.has(`invoices\u0000${record.invoiceId}`))
+}
+
+/**
+ * Zwischenstand ohne die gelöschten Datensätze; `null`, wenn keiner darin war.
+ * @param {any} snapshot
+ * @param {ReturnType<typeof goneBy>} isGone
+ */
+function snapshotWithout(snapshot, isGone) {
+  let changed = false
+  /** @type {Record<string, any[]>} */
+  const stores = {}
+  for (const [name, records] of Object.entries(snapshot?.stores ?? {})) {
+    const kept = /** @type {any[]} */ (records).filter((r) => !isGone(name, r.id, r))
+    if (kept.length !== records.length) changed = true
+    stores[name] = kept
+  }
+  return changed ? { ...snapshot, stores } : null
+}
 
 /** Versuch, eine erstellte Rechnung zu ändern oder zu löschen. */
 export class ImmutableError extends Error {
@@ -119,7 +174,7 @@ function prepare(changes, existing, ctx) {
     writes.push({ store: change.store, op: change.op, id, record })
     if (ctx.opts.log !== false) {
       seq += 1
-      log.push({ seq, at: ctx.at, deviceId: ctx.deviceId, store: change.store, id, op: change.op, rev, data: record })
+      log.push(slimLogEntry({ seq, at: ctx.at, deviceId: ctx.deviceId, store: change.store, id, op: change.op, rev, data: record }))
     }
   }
   return { writes, log, seq }
@@ -156,6 +211,14 @@ export function createMemoryRepo({ deviceId, now = () => new Date() }) {
       }
       for (const entry of prepared.log) store('log').set(String(entry.seq), structuredClone(entry))
       seq = prepared.seq
+      if (!opts.purge && !opts.forget) return
+      const isGone = goneBy(changes)
+      for (const [key, entry] of store('log')) if (entry.data && isGone(entry.store, entry.id, entry.data)) store('log').set(key, { ...entry, data: null })
+      if (!opts.purge) return
+      for (const [key, snapshot] of store('snapshots')) {
+        const clean = snapshotWithout(snapshot, isGone)
+        if (clean) store('snapshots').set(key, clean)
+      }
     },
     async logSince(since) {
       return [...store('log').values()].filter((e) => e.seq > since).sort((a, b) => a.seq - b.seq).map((e) => structuredClone(e))
@@ -166,10 +229,20 @@ export function createMemoryRepo({ deviceId, now = () => new Date() }) {
       for (const [name, records] of Object.entries(stores)) {
         for (const record of records ?? []) {
           const key = name === 'log' ? String(record.seq) : record.id
-          store(/** @type {StoreName} */ (name)).set(key, structuredClone(record))
+          store(/** @type {StoreName} */ (name)).set(key, structuredClone(name === 'log' ? slimLogEntry(record) : record))
           if (name === 'log') seq = Math.max(seq, record.seq)
         }
       }
+    },
+    async compactLog() {
+      let count = 0
+      for (const [key, entry] of store('log')) {
+        const slim = slimLogEntry(entry)
+        if (slim === entry) continue
+        store('log').set(key, slim)
+        count += 1
+      }
+      return count
     },
     close() {},
   }
@@ -197,6 +270,23 @@ function finished(tx) {
     tx.onerror = () => reject(tx.error)
     tx.onabort = () => reject(tx.error ?? new Error('Transaktion abgebrochen'))
   })
+}
+
+/**
+ * Geht alle Datensätze eines Speichers durch und ersetzt die, für die `change`
+ * einen neuen liefert. Einzeln per Cursor: Alte Einträge können PDFs enthalten.
+ * @param {IDBObjectStore} target
+ * @param {(record: any) => any} change neuer Datensatz oder `null` (unverändert)
+ */
+function eachRecord(target, change) {
+  const request = target.openCursor()
+  request.onsuccess = () => {
+    const cursor = request.result
+    if (!cursor) return
+    const next = change(cursor.value)
+    if (next) cursor.update(next)
+    cursor.continue()
+  }
 }
 
 /**
@@ -237,7 +327,7 @@ export async function openIndexedDbRepo({ deviceId, now = () => new Date(), dbNa
     },
     apply(changes, opts = {}) {
       return new Promise((resolve, reject) => {
-        const names = [...new Set(changes.map((c) => c.store).filter((n) => STORES.includes(n) && n !== 'log')), 'log']
+        const names = [...new Set([...changes.map((c) => c.store), ...(opts.purge ? [/** @type {const} */ ('snapshots')] : [])].filter((n) => STORES.includes(n) && n !== 'log')), 'log']
         let tx
         try {
           tx = db.transaction(names, 'readwrite')
@@ -282,6 +372,11 @@ export async function openIndexedDbRepo({ deviceId, now = () => new Date(), dbNa
               else target.delete(write.id)
             }
             for (const entry of prepared.log) tx.objectStore('log').put(entry)
+            if (opts.purge || opts.forget) {
+              const isGone = goneBy(changes)
+              eachRecord(tx.objectStore('log'), (e) => (e.data && isGone(e.store, e.id, e.data) ? { ...e, data: null } : null))
+              if (opts.purge) eachRecord(tx.objectStore('snapshots'), (s) => snapshotWithout(s, isGone))
+            }
           } catch (error) {
             fail(error)
           }
@@ -326,9 +421,21 @@ export async function openIndexedDbRepo({ deviceId, now = () => new Date(), dbNa
       for (const name of STORES) {
         const target = tx.objectStore(name)
         target.clear()
-        for (const record of stores[name] ?? []) target.put(record)
+        for (const record of stores[name] ?? []) target.put(name === 'log' ? slimLogEntry(record) : record)
       }
       await finished(tx)
+    },
+    async compactLog() {
+      const tx = db.transaction('log', 'readwrite')
+      let count = 0
+      eachRecord(tx.objectStore('log'), (entry) => {
+        const slim = slimLogEntry(entry)
+        if (slim === entry) return null
+        count += 1
+        return slim
+      })
+      await finished(tx)
+      return count
     },
     close() {
       db.close()

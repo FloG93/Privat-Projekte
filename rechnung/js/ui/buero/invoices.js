@@ -128,7 +128,8 @@ export function renderOfficeInvoices(app) {
     const years = [...new Set([todayISO().slice(0, 4), ...invoices.filter((i) => i.date).map((i) => (i.date ?? '').slice(0, 4))])].sort().reverse()
     const open = invoices.filter((i) => i.status === 'open')
     const issued = invoices
-      .filter((i) => i.status === 'issued' && (i.date ?? '').startsWith(view.year))
+      // Unbezahlte immer aus allen Jahren – sonst wären sie am 1. Januar weg.
+      .filter((i) => i.status === 'issued' && (view.filter === 'unbezahlt' || (i.date ?? '').startsWith(view.year)))
       .filter((i) => {
         const state = invoiceState(i, invoices, app.data.payments, todayISO())
         if (view.filter === 'unbezahlt') return state === 'issued' || state === 'overdue'
@@ -229,6 +230,8 @@ export function renderOfficeInvoices(app) {
       )
     })
 
+    const unpaidEarlier = invoices.filter((i) => i.status === 'issued' && (i.date ?? '') < view.year && ['issued', 'overdue'].includes(invoiceState(i, invoices, app.data.payments, todayISO()))).length
+
     const filters = /** @type {const} */ ([['alle', 'Alle'], ['offen', 'Offen'], ['unbezahlt', 'Unbezahlt'], ['bezahlt', 'Bezahlt']])
     const yearSelect = el('select', { 'aria-label': 'Jahr' }, ...years.map((y) => el('option', { value: y }, y)))
     yearSelect.value = view.year
@@ -240,9 +243,12 @@ export function renderOfficeInvoices(app) {
       el('div', { class: 'row' },
         el('div', { class: 'chips', role: 'group', 'aria-label': 'Filter' }, ...filters.map(([value, label]) =>
           el('button', { class: 'chip', type: 'button', 'aria-pressed': String(view.filter === value), onclick: () => { view.filter = value; draw() } }, label))),
-        yearSelect),
+        view.filter === 'unbezahlt' ? null : yearSelect),
+      view.filter === 'alle' && unpaidEarlier > 0
+        ? el('button', { class: 'btn small', type: 'button', onclick: () => { view.filter = 'unbezahlt'; draw() } }, `${unpaidEarlier} unbezahlt aus früheren Jahren – anzeigen`)
+        : null,
       view.filter === 'alle' || view.filter === 'offen' ? (openCards.length > 0 ? el('div', { class: 'stack' }, el('h2', {}, 'Offen'), ...openCards) : null) : null,
-      view.filter !== 'offen' ? el('div', { class: 'stack' }, el('h2', {}, `Erstellt ${view.year}`), ...(issuedCards.length > 0 ? issuedCards : [el('p', { class: 'muted' }, 'Keine Rechnungen für diese Auswahl.')])) : null,
+      view.filter !== 'offen' ? el('div', { class: 'stack' }, el('h2', {}, view.filter === 'unbezahlt' ? 'Unbezahlt (alle Jahre)' : `Erstellt ${view.year}`), ...(issuedCards.length > 0 ? issuedCards : [el('p', { class: 'muted' }, 'Keine Rechnungen für diese Auswahl.')])) : null,
     ))
   }
   draw()

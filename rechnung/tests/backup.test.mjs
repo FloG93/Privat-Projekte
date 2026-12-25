@@ -29,6 +29,16 @@ describe('Export und Prüfung', () => {
     assert.deepEqual(Object.keys(payload.stores).sort(), ['catalog', 'customers', 'invoices', 'log', 'payments', 'pdfs', 'reminders', 'settings'])
     assert.equal(payload.stores.invoices?.length, 2)
   })
+  it('jedes PDF steht nur einmal in der Sicherung, auch wenn das Protokoll es noch enthält', async () => {
+    const repo = await filledRepo()
+    const content = bytesToBase64(pdfBytes)
+    const all = repo.all
+    // Stand vor Version 26: PDF-Inhalt auch im Protokoll.
+    repo.all = async (name) => (name === 'log' ? (await all('log')).map((e) => (e.store === 'pdfs' ? { ...e, data: { ...e.data, data: content } } : e)) : all(name))
+    const payload = await exportAll(repo)
+    assert.equal(JSON.stringify(payload).split(content).length - 1, 1)
+    assert.equal((await verifyPayload(payload)).ok, true)
+  })
   it('eine vollständige Sicherung ist in Ordnung', async () => {
     const result = await verifyPayload(await exportAll(await filledRepo()))
     assert.deepEqual(result, { ok: true, counts: { invoices: 2, customers: 1, pdfs: 1 }, problems: [] })

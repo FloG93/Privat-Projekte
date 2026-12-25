@@ -33,6 +33,29 @@ function extractSheet(app, customer) {
     el('button', { class: 'btn primary', type: 'button', onclick: () => shareFile(new Blob([text], { type: 'text/plain' }), `Datenauszug-${customer.name.replace(/[^A-Za-z0-9]+/g, '-')}.txt`) }, 'Teilen')))
 }
 
+/**
+ * Rückfrage vor dem endgültigen Löschen nach Fristablauf.
+ * @param {AppState} app
+ * @param {Customer} customer
+ */
+function confirmPurge(app, customer) {
+  const count = app.data.invoices.filter((i) => i.customerId === customer.id && i.status === 'issued').length
+  const close = openSheet(el('div', { class: 'stack' },
+    el('h2', {}, `„${customer.name}“ endgültig löschen?`),
+    el('p', {}, `Entfernt den Kunden mit ${count} ${count === 1 ? 'Rechnung' : 'Rechnungen'}, Zahlungen, Erinnerungen und PDFs – auch aus den Zwischenständen. Das lässt sich nicht rückgängig machen.`),
+    el('p', { class: 'muted' }, 'Sicherungsdateien und abgelegte PDFs außerhalb der App (Drive, NAS, USB-Stick) musst du selbst löschen.'),
+    el('button', {
+      class: 'btn danger',
+      type: 'button',
+      onclick: once(async () => {
+        const pdfs = await app.repo.all('pdfs')
+        await app.save(purgeChanges(customer, app.data.invoices, app.data.payments, app.data.reminders, pdfs, todayISO()), { purge: true })
+        close()
+      }),
+    }, 'Endgültig löschen'),
+    el('button', { class: 'btn', type: 'button', onclick: () => close() }, 'Abbrechen')))
+}
+
 /** @param {AppState} app */
 function customersTab(app) {
   const today = todayISO()
@@ -68,11 +91,16 @@ function customersTab(app) {
               class: 'btn small danger',
               type: 'button',
               onclick: () => {
+                // Frist abgelaufen: samt Rechnungen, sonst blieben sie ohne Kunden liegen.
+                if (app.data.invoices.some((i) => i.customerId === customer.id && i.status === 'issued')) {
+                  confirmPurge(app, customer)
+                  return
+                }
                 const opens = app.data.invoices.filter((i) => i.customerId === customer.id && i.status === 'open')
                 confirm.replaceChildren(el('div', { class: 'card error stack' },
                   el('span', {}, `Kunde „${customer.name || 'Neuer Kunde'}“ löschen?${opens.length > 0 ? ` Seine ${opens.length} offene(n) Rechnung(en) werden mitgelöscht.` : ''}`),
                   el('div', { class: 'row' },
-                    el('button', { class: 'btn small danger', type: 'button', onclick: () => app.save([{ store: 'customers', op: 'delete', id: customer.id }, ...opens.map((i) => ({ store: /** @type {const} */ ('invoices'), op: /** @type {const} */ ('delete'), id: i.id }))]) }, 'Löschen'),
+                    el('button', { class: 'btn small danger', type: 'button', onclick: () => app.save([{ store: 'customers', op: 'delete', id: customer.id }, ...opens.map((i) => ({ store: /** @type {const} */ ('invoices'), op: /** @type {const} */ ('delete'), id: i.id }))], { forget: true }) }, 'Löschen'),
                     el('button', { class: 'btn small', type: 'button', onclick: () => confirm.replaceChildren() }, 'Abbrechen'))))
               },
             }, 'Löschen')
@@ -93,10 +121,7 @@ function customersTab(app) {
             el('button', {
               class: 'btn small danger',
               type: 'button',
-              onclick: async () => {
-                const pdfs = await app.repo.all('pdfs')
-                await app.save(purgeChanges(c, app.data.invoices, app.data.payments, pdfs, today), { purge: true })
-              },
+              onclick: () => confirmPurge(app, c),
             }, 'Endgültig löschen'))))
       : null,
   )

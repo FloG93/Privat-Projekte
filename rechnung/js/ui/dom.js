@@ -111,7 +111,9 @@ export function jsPdf() {
 
 /**
  * Öffnet ein Blatt von unten (Stammdaten, Position ändern, Rückfragen).
- * Schließt über den Hintergrund, Escape oder die zurückgegebene Funktion.
+ * Schließt über den Hintergrund, Escape, die Zurück-Taste des Handys oder die
+ * zurückgegebene Funktion. Für die Zurück-Taste legt jedes Blatt einen
+ * Verlaufseintrag mit eigener Kennung an.
  * @param {Node} content
  * @param {() => void} [onClose]
  * @returns {() => void} schließt das Blatt
@@ -122,26 +124,52 @@ export function openSheet(content, onClose) {
   const root = document.querySelector('#sheet-root') ?? document.body
   const panel = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, el('div', { class: 'sheet-inner' }, content))
   const scrim = el('div', { class: 'scrim' })
+  const id = `${Date.now()}-${++sheetCount}`
   let open = true
-  const close = () => {
+  /** @param {boolean} [viaBack] die Zurück-Taste hat den Verlaufseintrag schon entfernt */
+  const shut = (viaBack = false) => {
     if (!open) return
     open = false
+    sheets.splice(sheets.findIndex((s) => s.id === id), 1)
     scrim.remove()
     panel.remove()
     document.removeEventListener('keydown', onKey)
     onClose?.()
+    // Eintrag wieder entfernen – erst danach, falls derselbe Tipp noch auf eine
+    // andere Seite führt (dann liegt er schon darunter und bleibt).
+    if (!viaBack) setTimeout(() => { if (history.state?.sheet === id) history.back() })
   }
+  const close = () => shut()
   /** @param {KeyboardEvent} event */
   const onKey = (event) => {
-    if (event.key === 'Escape') close()
+    if (event.key === 'Escape' && sheets.at(-1)?.id === id) close()
   }
   scrim.addEventListener('click', close)
   document.addEventListener('keydown', onKey)
   root.append(scrim, panel)
+  if (sheetCount === 1) window.addEventListener('popstate', onSheetBack)
+  history.pushState({ sheet: id }, '')
+  sheets.push({ id, shut })
   const first = panel.querySelector('input, select, textarea, button')
   if (first instanceof HTMLElement) first.focus()
   lastSheet = { at: performance.now(), close, isOpen: () => open }
   return close
+}
+
+/** Offene Blätter, das oberste zuletzt. @type {{ id: string, shut: (viaBack?: boolean) => void }[]} */
+const sheets = []
+let sheetCount = 0
+
+/** Zurück-Taste oder Seitenwechsel: schließt alle Blätter über dem jetzigen Eintrag. */
+function onSheetBack() {
+  const current = history.state?.sheet
+  const index = sheets.findIndex((s) => s.id === current)
+  if (current && index < 0) {
+    // Eintrag eines längst geschlossenen Blatts: überspringen, sonst täte die Taste scheinbar nichts.
+    history.back()
+    return
+  }
+  for (const sheet of sheets.slice(index + 1).reverse()) sheet.shut(true)
 }
 
 /** Zuletzt geöffnetes Blatt (für den Doppeltipp-Schutz in `openSheet`). */

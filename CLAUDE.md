@@ -151,6 +151,8 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
 - **Datenablage IndexedDB `rechnung`** mit Änderungsprotokoll (`log`, lückenloses
   `seq`) als Grundlage für einen späteren Pi-Abgleich. Alles über
   `repo.apply`/`app.save` schreiben; Formularfelder mit `{ redraw: false }`.
+  Das Protokoll enthält nie PDF-Inhalte (`slimLogEntry`); beim Löschen leeren
+  `purge` (Fristablauf, auch Zwischenstände) und `forget` die Kopien darin.
   Mehrere Tabs gleichen sich über `BroadcastChannel('rechnung')` ab.
 - **Altdaten:** `rechnung.v1`/`rechnung.draft.v1` im localStorage werden beim
   ersten Start übernommen (`migrate.js`, `ui/import-legacy.js`) und nie
@@ -160,7 +162,9 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
   `once()` aus `ui/dom.js` (`false` zurückgeben = Eingabe fehlt, wieder frei;
   `{ keep: true }`, wenn danach die Seite wechselt). `main.js` ignoriert Tipps
   kurz nach einem Seitenwechsel (`GHOST_MS`), `openSheet` öffnet kein zweites
-  Blatt. `app.save` wartet nicht auf den Zwischenstand (`afterSave` läuft im
+  Blatt. Jedes Blatt legt einen Verlaufseintrag an, damit die Zurück-Taste es
+  schließt; nach `close()` darf im selben Tipp navigiert werden.
+  `app.save` wartet nicht auf den Zwischenstand (`afterSave` läuft im
   Hintergrund) – ein gescheiterter Zwischenstand ist kein „nicht gespeichert“.
 - Sicherungen nur verschlüsselt (`crypto.js`, PBKDF2 600 000 + AES-GCM).
   Kunden mit Rechnungen nur sperren, löschen erst nach 8 Jahren (`privacy.js`).

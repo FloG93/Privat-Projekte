@@ -98,6 +98,6 @@ export const hasIssued = (d, customerId) => d.invoices.some((i) => i.customerId 
 export function customerDeleteChanges(d, pdfs, customerId, today) {
   const c = d.customers.find((x) => x.id === customerId)
   if (!c || !customerDeletable(d, customerId, today)) return { changes: [], purge: false }
-  if (hasIssued(d, customerId)) return { changes: purgeChanges(c, d.invoices, d.payments, pdfs, today), purge: true }
+  if (hasIssued(d, customerId)) return { changes: purgeChanges(c, d.invoices, d.payments, d.reminders, pdfs, today), purge: true }
   return { changes: [{ store: 'customers', op: 'delete', id: c.id }, ...d.invoices.filter((i) => i.customerId === c.id).map((i) => /** @type {Change} */ ({ store: 'invoices', op: 'delete', id: i.id }))], purge: false }
 }

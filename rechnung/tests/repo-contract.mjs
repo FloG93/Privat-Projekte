@@ -122,6 +122,54 @@ export const repoCases = [
     },
   },
   {
+    name: 'Protokoll enthält keine PDF-Inhalte, auch nicht nach replaceAll und compactLog',
+    run: async (make) => {
+      const repo = await make({ deviceId: 'handy', now: clock() })
+      await repo.apply([{ store: 'pdfs', op: 'put', record: { id: 'p1', invoiceId: 'r1', sha256: 'abc', data: 'INHALT' } }])
+      expect(/** @type {any} */ (await repo.get('pdfs', 'p1')).data === 'INHALT', 'PDF selbst fehlt')
+      const entry = (await repo.logSince(0))[0]
+      expect(entry?.data?.['sha256'] === 'abc' && entry.data['data'] === undefined, 'PDF im Protokoll')
+      const fat = { ...entry, data: { id: 'p1', invoiceId: 'r1', sha256: 'abc', data: 'INHALT' } }
+      await repo.replaceAll({ log: [fat] })
+      expect(!JSON.stringify(await repo.logSince(0)).includes('INHALT'), 'PDF nach replaceAll im Protokoll')
+      expect((await repo.compactLog()) === 0, 'compactLog ändert Sauberes')
+    },
+  },
+  {
+    name: 'endgültiges Löschen leert Kopien in Protokoll und Zwischenständen, sonst nichts',
+    run: async (make) => {
+      const repo = await make({ deviceId: 'handy', now: clock() })
+      const weg = { id: 'k1', name: 'GEHEIM' }
+      const bleibt = { id: 'k2', name: 'BLEIBT' }
+      await repo.apply([
+        { store: 'customers', op: 'put', record: weg },
+        { store: 'customers', op: 'put', record: bleibt },
+        { store: 'invoices', op: 'put', record: { id: 'r1', status: 'issued', customerId: 'k1', customer: weg } },
+        { store: 'invoices', op: 'put', record: { id: 'alt', status: 'open', customerId: 'k1', title: 'GEHEIM' } },
+      ])
+      await repo.apply([{ store: 'invoices', op: 'delete', id: 'alt' }]) // früher gelöschter Entwurf
+      await repo.apply([{ store: 'snapshots', op: 'put', record: { id: 's1', stores: { customers: [weg, bleibt], invoices: [{ id: 'r1', customerId: 'k1', customer: weg }] } } }], { log: false })
+      const before = (await repo.logSince(0)).length
+      await repo.apply([{ store: 'customers', op: 'delete', id: 'k1' }, { store: 'invoices', op: 'delete', id: 'r1' }], { purge: true })
+      const log = await repo.logSince(0)
+      expect(log.length === before + 2 && log.every((e, i) => e.seq === i + 1), 'seq nicht lückenlos')
+      const rest = JSON.stringify([log, await repo.all('snapshots')])
+      expect(!rest.includes('GEHEIM'), 'Kopien bleiben')
+      expect(rest.split('BLEIBT').length === 3, 'fremde Daten fehlen')
+    },
+  },
+  {
+    name: 'forget leert das Protokoll, die Zwischenstände bleiben',
+    run: async (make) => {
+      const repo = await make({ deviceId: 'handy', now: clock() })
+      await repo.apply([{ store: 'customers', op: 'put', record: { id: 'k1', name: 'GEHEIM' } }])
+      await repo.apply([{ store: 'snapshots', op: 'put', record: { id: 's1', stores: { customers: [{ id: 'k1', name: 'GEHEIM' }] } } }], { log: false })
+      await repo.apply([{ store: 'customers', op: 'delete', id: 'k1' }], { forget: true })
+      expect(!JSON.stringify(await repo.logSince(0)).includes('GEHEIM'), 'Kopie im Protokoll')
+      expect(JSON.stringify(await repo.all('snapshots')).includes('GEHEIM'), 'Zwischenstand geleert')
+    },
+  },
+  {
     name: 'replaceAll ersetzt alles roh, auch das Protokoll',
     run: async (make) => {
       const repo = await make({ deviceId: 'handy', now: clock() })

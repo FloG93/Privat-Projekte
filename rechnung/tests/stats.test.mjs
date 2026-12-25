@@ -65,8 +65,11 @@ describe('yearStats', () => {
   it('Stunden getrennt nach eigenen und Helfern', () => {
     assert.deepEqual(stats.hours, { own: 12, helper: 7 })
   })
-  it('offene und überfällige Beträge', () => {
-    assert.deepEqual(stats.open, { count: 1, cents: 24752, overdueCount: 1, overdueCents: 24752 })
+  it('offene und überfällige Beträge aus allen Jahren (2026: 247,52 €, 2025: 53,55 €)', () => {
+    assert.deepEqual(stats.open, { count: 2, cents: 30107, overdueCount: 2, overdueCents: 30107 })
+  })
+  it('Offenes verschwindet nicht zum Jahreswechsel', () => {
+    assert.deepEqual(yearStats(invoices, payments, 2027, '2027-01-02').open, stats.open)
   })
   it('Kunden, Tätigkeiten und Anteile', () => {
     assert.deepEqual(stats.topCustomers, [
