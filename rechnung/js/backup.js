@@ -10,6 +10,7 @@
 import { base64ToBytes, decryptJson, sha256Hex } from './crypto.js'
 import { FILING_ID, mergeFiling } from './filing.js'
 import { localDate } from './format.js'
+import { slimLogEntry } from './repo.js'
 
 /** @typedef {import('./repo.js').Repo} Repo */
 /** @typedef {import('./repo.js').StoreName} StoreName */
@@ -43,6 +44,8 @@ export async function exportAll(repo, now = new Date()) {
   /** @type {Payload['stores']} */
   const stores = {}
   for (const name of EXPORT_STORES) stores[name] = await repo.all(name)
+  // PDFs stehen schon im Bereich „pdfs“; ältere Protokolleinträge enthalten sie noch einmal.
+  stores.log = stores.log?.map(slimLogEntry) ?? []
   return { format: 'rechnung-daten', version: 1, exportedAt: now.toISOString(), stores }
 }
 

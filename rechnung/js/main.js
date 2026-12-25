@@ -310,6 +310,13 @@ async function start() {
   ;/** @type {any} */ (window).__rechnungReady = true
   document.querySelector('.boot-guard')?.remove()
   hideSplash()
+  if (!app.data.app?.logCompacted) {
+    // Einmalig: PDFs aus alten Protokolleinträgen nehmen (lagen doppelt).
+    // Scheitert es, bleibt alles, wie es ist, und der nächste Start versucht es wieder.
+    void repo.compactLog()
+      .then(() => app.save([{ store: 'settings', op: 'put', record: { ...app.data.app, id: 'app', logCompacted: true } }], { redraw: false }))
+      .catch(() => {})
+  }
   if (!app.data.app?.askedTaxMode && app.data.company.taxPeriods.every((p) => p.mode === 'small')) askTaxMode(app)
 }
 

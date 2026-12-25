@@ -23,7 +23,7 @@ import { invoiceState, paidCents } from './model.js'
  * @property {{ byInvoice: number[], byPayment: number[] }} vatByQuarter 4 Werte in Cent
  * @property {number} revenueNet
  * @property {{ own: number, helper: number }} hours
- * @property {{ count: number, cents: number, overdueCount: number, overdueCents: number }} open unbezahlte Rechnungen des Jahres
+ * @property {{ count: number, cents: number, overdueCount: number, overdueCents: number }} open alle unbezahlten Rechnungen, auch aus anderen Jahren (sonst wären sie am 1. Januar verschwunden)
  * @property {{ customerId: string, name: string, hours: number, net: number }[]} topCustomers höchstens 10
  * @property {{ text: string, net: number }[]} byActivity
  * @property {Record<PositionKind, number>} shareByKind Netto je Positionsart
@@ -85,6 +85,11 @@ export function yearStats(invoices, payments, year, todayISO) {
     entry.hours += invoiceHours
     entry.net += totals.net
     customers.set(invoice.customerId, entry)
+  }
+
+  for (const invoice of counted) {
+    const totals = invoice.totals
+    if (!totals) continue
     const state = invoiceState(invoice, invoices, payments, todayISO)
     if (state === 'issued' || state === 'overdue') {
       const rest = totals.gross - paidCents(invoice.id, payments)

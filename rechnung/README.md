@@ -79,7 +79,8 @@ es genau dort weiter.
   **verschlüsselte Sicherungsdatei** (`.rsich.txt` – als Text, damit Android
   sie direkt nach Drive teilen kann; ältere `.rsich` lassen sich weiter
   einspielen; Passwort) zum Teilen in Cloud,
-  Mail oder auf einen USB-Stick, Erinnerung nach 7 bzw. 14 Tagen und
+  Mail oder auf einen USB-Stick („Auf dem Handy speichern“ zählt erst, wenn
+  bestätigt ist, dass die Datei auch woanders liegt), Erinnerung nach 7 bzw. 14 Tagen und
   „Sicherung prüfen“, ohne etwas zu verändern. Beim Einspielen einer älteren
   Sicherung bleiben danach erstellte Rechnungen samt PDF erhalten; eine
   fremde Sicherung mit denselben Rechnungsnummern wird abgewiesen.
@@ -98,7 +99,9 @@ es genau dort weiter.
 - Auf dem **iPhone** die App zum Home-Bildschirm hinzufügen – sonst löscht
   Safari die Daten nach 7 Tagen ohne Nutzung.
 - Kunden mit Rechnungen lassen sich nur sperren; gelöscht werden können sie
-  nach Ablauf der 8-jährigen Aufbewahrungsfrist. Je Kunde gibt es einen
+  nach Ablauf der 8-jährigen Aufbewahrungsfrist – dann samt Kopien im
+  Protokoll und in den Zwischenständen. Dateien außerhalb der App (Sicherungen,
+  abgelegte PDFs) und die Rückfallkopie `rechnung.v1` bleiben. Je Kunde gibt es einen
   Datenauszug. Vorlagen für Verzeichnis und Datenschutzhinweis:
   [`DATENSCHUTZ.md`](DATENSCHUTZ.md).
 

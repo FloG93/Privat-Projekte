@@ -87,7 +87,7 @@ export function renderOfficeStats(app) {
       el('div', { class: 'row' }, el('h1', { style: 'flex:1' }, 'Statistik'), yearSelect),
       el('div', { class: 'kpis' },
         el('div', { class: 'kpi' }, el('span', {}, `Umsatz netto ${view.year}`), el('b', {}, formatMoney(s.revenueNet))),
-        el('div', { class: `kpi${s.open.overdueCount > 0 ? ' warn' : ''}` }, el('span', {}, 'Offen · davon überfällig'), el('b', {}, formatMoney(s.open.cents)),
+        el('div', { class: `kpi${s.open.overdueCount > 0 ? ' warn' : ''}` }, el('span', {}, 'Offen (alle Jahre)'), el('b', {}, formatMoney(s.open.cents)),
           el('span', {}, `${s.open.count} ${s.open.count === 1 ? 'Rechnung' : 'Rechnungen'}${s.open.overdueCount > 0 ? `, überfällig ${formatMoney(s.open.overdueCents)}` : ''}`)),
         el('div', { class: 'kpi' }, el('span', {}, `Stunden ${view.year}`), el('b', {}, `${formatHours(s.hours.own + s.hours.helper)} Std.`), el('span', {}, `davon Helfer ${formatHours(s.hours.helper)} Std.`)),
         currentYear

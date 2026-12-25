@@ -7,6 +7,7 @@ const kunde = { id: 'k1', name: 'Familie Berger', contact: '', street: 'Gartenwe
 const inv = (id, customerId, date, number) => /** @type {any} */ ({ id, customerId, status: 'issued', date, number, totals: { gross: 24395 }, pdfId: `p-${id}` })
 const invoices = [inv('r1', 'k1', '2026-12-03', '2026-001'), { ...inv('r2', 'k2', '2026-12-04', '2026-002'), customer: { name: 'Herr Yılmaz' } }]
 const payments = [{ id: 'z1', invoiceId: 'r1', date: '2026-12-10', cents: 24395 }, { id: 'z2', invoiceId: 'r2', date: '2026-12-10', cents: 24395 }]
+const reminders = [{ id: 'e1', invoiceId: 'r1' }, { id: 'e2', invoiceId: 'r2' }]
 const pdfs = [{ id: 'p-r1', invoiceId: 'r1' }, { id: 'p-r2', invoiceId: 'r2' }]
 
 describe('Aufbewahrung', () => {
@@ -24,13 +25,13 @@ describe('Aufbewahrung', () => {
 })
 
 describe('purgeChanges', () => {
-  it('nach Fristablauf: Kunde, Rechnungen, Zahlungen, PDFs – nur seine', () => {
-    const changes = purgeChanges(kunde, invoices, payments, pdfs, '2035-01-01')
-    assert.deepEqual(changes.map((c) => `${c.store}:${c.id}`).sort(), ['customers:k1', 'invoices:r1', 'payments:z1', 'pdfs:p-r1'])
+  it('nach Fristablauf: Kunde, Rechnungen, Zahlungen, Erinnerungen, PDFs – nur seine', () => {
+    const changes = purgeChanges(kunde, invoices, payments, reminders, pdfs, '2035-01-01')
+    assert.deepEqual(changes.map((c) => `${c.store}:${c.id}`).sort(), ['customers:k1', 'invoices:r1', 'payments:z1', 'pdfs:p-r1', 'reminders:e1'])
     assert.ok(changes.every((c) => c.op === 'delete'))
   })
   it('vor Fristablauf: nichts', () => {
-    assert.deepEqual(purgeChanges(kunde, invoices, payments, pdfs, '2030-01-01'), [])
+    assert.deepEqual(purgeChanges(kunde, invoices, payments, reminders, pdfs, '2030-01-01'), [])
   })
 })
 

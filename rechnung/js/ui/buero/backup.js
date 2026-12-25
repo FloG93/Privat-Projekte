@@ -90,9 +90,12 @@ export async function renderOfficeBackup(app) {
         createStatus.textContent = 'Abgebrochen – es wurde nichts gesichert.'
         return
       }
-      await app.save([{ store: 'settings', op: 'put', record: { ...app.data.app, id: 'app', lastBackupAt: new Date().toISOString() } }])
-      if (result === 'downloaded') app.notify(`Gespeichert im Download-Ordner: ${name}. Gegen Handyverlust die Datei noch aufs NAS, in Drive oder auf einen USB-Stick kopieren.`)
-      else if (result === 'saved') app.notify('Sicherung gespeichert.')
+      const { savedBackup: _old, ...device } = app.data.app ?? {}
+      void _old
+      const at = new Date().toISOString()
+      // Nur geteilt heißt: verlässt das Gerät. Gespeichert zählt erst nach der Rückfrage (savedBackupBox).
+      await app.save([{ store: 'settings', op: 'put', record: { ...device, id: 'app', ...(result === 'shared' ? { lastBackupAt: at } : { savedBackup: { at, name } }) } }])
+      if (result !== 'shared') app.notify(result === 'downloaded' ? `Gespeichert im Download-Ordner: ${name}` : 'Sicherung gespeichert.')
     } catch (error) {
       createStatus.textContent = `Sicherung fehlgeschlagen: ${message(error)}`
     }
@@ -191,7 +194,8 @@ export async function renderOfficeBackup(app) {
       el('button', { class: 'btn primary', type: 'button', onclick: createShared }, 'Sicherung erstellen und teilen'),
       el('button', { class: 'btn', type: 'button', onclick: createSaved }, 'Sicherung auf dem Handy speichern'),
       createStatus,
-      el('small', {}, '„Teilen“: im Menü Google Drive, Synology Drive o. Ä. wählen. „Auf dem Handy speichern“: die Datei landet im Download-Ordner – von dort mit dem Dateimanager aufs NAS oder einen USB-Stick kopieren, sonst ist sie mit dem Handy weg. Die Datei endet auf .rsich.txt, ist aber verschlüsselt.')),
+      savedBackupBox(app),
+      el('small', {}, '„Teilen“: im Menü Google Drive, Synology Drive o. Ä. wählen. „Auf dem Handy speichern“: die Datei landet im Download-Ordner – von dort mit dem Dateimanager aufs NAS oder einen USB-Stick kopieren, sonst ist sie mit dem Handy weg; erst dann zählt sie als Sicherung. Die Datei endet auf .rsich.txt, ist aber verschlüsselt.')),
     el('div', { class: 'card stack' },
       el('h2', {}, 'Sicherung prüfen oder einspielen'),
       el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Passwort der Sicherung'), checkPw),
@@ -215,6 +219,32 @@ export async function renderOfficeBackup(app) {
       el('small', {}, 'Auf dem iPhone ist die Installation (Teilen → Zum Home-Bildschirm) Pflicht: Sonst löscht Safari die Daten nach 7 Tagen ohne Nutzung.')),
   ))
   return root
+}
+
+/**
+ * Rückfrage nach „Auf dem Handy speichern“: Erst wenn die Datei auch woanders
+ * liegt, zählt sie als Sicherung und die Erinnerung verstummt. Bleibt stehen
+ * (auch nach einem Neustart), bis sie beantwortet oder neu gesichert ist.
+ * @param {AppState} app
+ * @returns {HTMLElement | null}
+ */
+function savedBackupBox(app) {
+  const saved = app.data.app?.savedBackup
+  if (!saved) return null
+  return el('div', { class: 'card banner warn', role: 'status', style: 'flex-direction:column;align-items:stretch' },
+    el('span', {}, el('b', {}, 'Liegt die Datei schon außerhalb des Handys?'), ` ${saved.name} vom ${new Date(saved.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}. Kopiere sie aufs NAS, in Drive oder auf einen USB-Stick – sonst ist sie mit dem Handy weg.`),
+    el('button', {
+      class: 'btn small primary',
+      type: 'button',
+      onclick: once(async () => {
+        const { savedBackup: _done, ...device } = app.data.app ?? {}
+        void _done
+        // Es zählt der Zeitpunkt der Datei, nicht der des Bestätigens – und nie ein älterer als der bekannte.
+        const last = app.data.app?.lastBackupAt
+        await app.save([{ store: 'settings', op: 'put', record: { ...device, id: 'app', lastBackupAt: last && last > saved.at ? last : saved.at } }])
+        app.notify('Sicherung vermerkt.')
+      }, { keep: true }),
+    }, 'Ja, liegt woanders'))
 }
 
 /**

@@ -46,23 +46,25 @@ export function canDeleteCustomer(customer, invoices, todayISO) {
 }
 
 /**
- * Änderungen zum endgültigen Löschen eines Kunden samt Rechnungen, Zahlungen
- * und PDFs. Nur mit `repo.apply(changes, { purge: true })` anwenden. Leer,
+ * Änderungen zum endgültigen Löschen eines Kunden samt Rechnungen, Zahlungen,
+ * Zahlungserinnerungen und PDFs. Nur mit `repo.apply(changes, { purge: true })` anwenden. Leer,
  * solange die Frist läuft.
  * @param {Customer} customer
  * @param {readonly Invoice[]} invoices
  * @param {readonly Payment[]} payments
+ * @param {readonly { id: string, invoiceId: string }[]} reminders
  * @param {readonly { id: string, invoiceId: string }[]} pdfs
  * @param {string} todayISO
  * @returns {Change[]}
  */
-export function purgeChanges(customer, invoices, payments, pdfs, todayISO) {
+export function purgeChanges(customer, invoices, payments, reminders, pdfs, todayISO) {
   if (!canDeleteCustomer(customer, invoices, todayISO)) return []
   const ids = new Set(invoices.filter((i) => i.customerId === customer.id).map((i) => i.id))
   /** @type {Change[]} */
   const changes = [{ store: 'customers', op: 'delete', id: customer.id }]
   for (const id of ids) changes.push({ store: 'invoices', op: 'delete', id })
   for (const p of payments) if (ids.has(p.invoiceId)) changes.push({ store: 'payments', op: 'delete', id: p.id })
+  for (const r of reminders) if (ids.has(r.invoiceId)) changes.push({ store: 'reminders', op: 'delete', id: r.id })
   for (const p of pdfs) if (ids.has(p.invoiceId)) changes.push({ store: 'pdfs', op: 'delete', id: p.id })
   return changes
 }
