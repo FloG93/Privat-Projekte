@@ -5,12 +5,12 @@
  */
 
 import { lineCents } from '../../calc.js'
-import { addDays, formatHours, formatMoney, moneyInput, parseMoney, todayISO } from '../../format.js'
-import { defaultsForKind, helperPosition, helperRate, newId, positionFromEntry, quantityStep, quickQuantities } from '../../model.js'
+import { addDays, formatHours, formatMoney, parseMoney, todayISO } from '../../format.js'
+import { byUsage, defaultsForKind, helperPosition, helperRate, newId, positionFromEntry, quantityStep, quickQuantities } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
 import { el, haptic, once } from '../dom.js'
 import { routeHash } from '../router.js'
-import { bar, grossOf } from './common.js'
+import { amountField, bar, grossOf } from './common.js'
 import { KIND_LABELS, UNITS } from './master-sheet.js'
 import { clearPositionDraft, loadPositionDraft, savePositionDraft } from './position-draft.js'
 
@@ -73,7 +73,7 @@ export function renderPick(app, route) {
   const kind = /** @type {PositionKind} */ (route.params['kind'])
   if (!openInvoice(app, id) || !Object.hasOwn(KIND_LABELS, kind)) return missing(app)
   const mode = taxModeAt(app.data.company.taxPeriods, todayISO())
-  const entries = app.data.catalog.filter((e) => e.kind === kind).sort((a, b) => a.text.localeCompare(b.text, 'de'))
+  const entries = byUsage(app.data.catalog.filter((e) => e.kind === kind), app.data.invoices, todayISO())
   return el(
     'section',
     { class: 'view' },
@@ -192,19 +192,6 @@ async function savePositionsNow(app, draft, withHelper, invoice) {
   })
 }
 
-/**
- * Stepper mit − / + und Anzeige.
- * @param {string} text
- * @param {() => void} less
- * @param {() => void} more
- */
-function stepper(text, less, more) {
-  return el('div', { class: 'b-stepper' },
-    el('button', { type: 'button', 'aria-label': 'weniger', onclick: less }, '−'),
-    el('output', { 'aria-live': 'polite' }, text),
-    el('button', { type: 'button', 'aria-label': 'mehr', onclick: more }, '+'))
-}
-
 /** @param {AppState} app @param {Route} route */
 export function renderAmount(app, route) {
   const id = route.params['id'] ?? ''
@@ -215,16 +202,24 @@ export function renderAmount(app, route) {
   }
   const root = el('section', { class: 'view' })
   const today = todayISO()
-  const step = quantityStep(draft.entry.unit)
-  const draw = () => {
+  const amount = amountField({ value: draft.quantity, unit: draft.entry.unit, step: quantityStep(draft.entry.unit), onChange: (n) => { draft.quantity = n; refresh() } })
+  const quick = el('div', { class: 'b-chips', role: 'group', 'aria-label': 'Schnellwahl' })
+  const sum = el('div', { class: 'b-sum' })
+  const save = el('button', { class: 'b-btn primary huge', type: 'button', onclick: () => savePositions(app, draft, false) }, draft.entry.kind === 'work' ? 'Nein, speichern' : 'Speichern')
+  const helped = el('button', { class: 'b-btn huge', type: 'button', onclick: () => { draft.helperHours = draft.quantity; savePositionDraft(draft); location.hash = hash(id, 'helfer') } }, 'Ja')
+  /** Alles, was von der Menge abhängt – ohne das Eingabefeld anzufassen. */
+  const refresh = () => {
     savePositionDraft(draft)
     const mode = taxModeAt(app.data.company.taxPeriods, draft.date)
     const net = lineCents(draft.quantity, draft.entry.unitCents)
-    /** @param {number} n */
-    const set = (n) => {
-      draft.quantity = Math.max(0, Math.round(n * 100) / 100)
-      draw()
-    }
+    quick.replaceChildren(...quickQuantities(draft.entry.unit).map((q) => el('button', { type: 'button', 'aria-pressed': String(draft.quantity === q), onclick: () => amount.set(q) }, formatHours(q))))
+    sum.replaceChildren(
+      el('span', {}, `${formatHours(draft.quantity)} ${draft.entry.unit} × ${formatMoney(draft.entry.unitCents)}`), el('span', { class: 'num' }, `${formatMoney(net)} netto`),
+      ...(mode === 'regular' ? [el('span', { class: 'muted' }, `Kunde zahlt (inkl. ${draft.entry.vatRate} % USt)`), el('span', { class: 'num muted' }, formatMoney(grossOf(net, draft.entry.vatRate, mode)))] : []))
+    save.disabled = helped.disabled = draft.quantity <= 0
+  }
+  const draw = () => {
+    refresh()
     const other = draft.date !== today && draft.date !== addDays(today, -1)
     const dateInput = el('input', { type: 'date', value: draft.date, max: today, 'aria-label': 'Datum' })
     dateInput.addEventListener('change', () => {
@@ -237,25 +232,20 @@ export function renderAmount(app, route) {
     root.replaceChildren(
       bar(app, draft.entry.text, hash(id, 'auswahl', { kind: draft.entry.kind })),
       el('p', { class: 'b-q' }, draft.entry.unit === 'Std.' ? 'Wie lange?' : draft.entry.unit === 'psch.' ? 'Wie oft?' : 'Wie viel?'),
-      stepper(`${formatHours(draft.quantity)} ${draft.entry.unit}`, () => set(draft.quantity - step), () => set(draft.quantity + step)),
-      el('div', { class: 'b-chips', role: 'group', 'aria-label': 'Schnellwahl' },
-        ...quickQuantities(draft.entry.unit).map((q) => el('button', { type: 'button', 'aria-pressed': String(draft.quantity === q), onclick: () => set(q) }, formatHours(q)))),
+      amount.node,
+      quick,
       el('span', { class: 'b-label' }, 'Wann?'),
       el('div', { class: 'b-chips', role: 'group', 'aria-label': 'Datum' },
         el('button', { type: 'button', 'aria-pressed': String(draft.date === today), onclick: () => { draft.date = today; draw() } }, 'Heute'),
         el('button', { type: 'button', 'aria-pressed': String(draft.date === addDays(today, -1)), onclick: () => { draft.date = addDays(today, -1); draw() } }, 'Gestern'),
         el('button', { type: 'button', 'aria-pressed': String(other), onclick: () => { draft.date = addDays(today, -2); draw() } }, 'Anderes …')),
       ...(other ? [dateInput] : []),
-      el('div', { class: 'b-card' }, el('div', { class: 'b-sum' },
-        el('span', {}, `${formatHours(draft.quantity)} ${draft.entry.unit} × ${formatMoney(draft.entry.unitCents)}`), el('span', { class: 'num' }, `${formatMoney(net)} netto`),
-        ...(mode === 'regular' ? [el('span', { class: 'muted' }, `Kunde zahlt (inkl. ${draft.entry.vatRate} % USt)`), el('span', { class: 'num muted' }, formatMoney(grossOf(net, draft.entry.vatRate, mode)))] : []))),
+      el('div', { class: 'b-card' }, sum),
       ...(work
         ? [el('div', { class: 'b-foot' },
             el('p', { class: 'b-q' }, 'Hat jemand geholfen?'),
-            el('div', { class: 'b-tiles two' },
-              el('button', { class: 'b-btn primary huge', type: 'button', disabled: draft.quantity <= 0, onclick: () => savePositions(app, draft, false) }, 'Nein, speichern'),
-              el('button', { class: 'b-btn huge', type: 'button', disabled: draft.quantity <= 0, onclick: () => { draft.helperHours = draft.quantity; savePositionDraft(draft); location.hash = hash(id, 'helfer') } }, 'Ja')))]
-        : [el('div', { class: 'b-foot' }, el('button', { class: 'b-btn primary huge', type: 'button', disabled: draft.quantity <= 0, onclick: () => savePositions(app, draft, false) }, 'Speichern'))]),
+            el('div', { class: 'b-tiles two' }, save, helped))]
+        : [el('div', { class: 'b-foot' }, save)]),
     )
   }
   draw()
@@ -274,48 +264,49 @@ export function renderHelper(app, route) {
   const catalogEntry = app.data.catalog.find((e) => e.id === draft.entry.id) ?? null
   const rateInput = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'z. B. 35', autocomplete: 'off' })
   const error = el('p', { class: 'card error', role: 'alert', hidden: true })
-  const draw = () => {
+  const rate = helperRate(catalogEntry, app.data.company)
+  const amount = amountField({ value: draft.helperHours, unit: 'Std.', step: 0.25, onChange: (n) => { draft.helperHours = n; refresh() } })
+  const sum = el('div', { class: 'b-sum' })
+  const save = el('button', {
+    class: 'b-btn primary huge',
+    type: 'button',
+    onclick: once(async () => {
+      if (rate === 0) {
+        const cents = parseMoney(rateInput.value)
+        if (cents === null || cents === 0) {
+          error.textContent = 'Bitte den Stundensatz für Helfer eintragen.'
+          error.hidden = false
+          return false
+        }
+        await app.save([{ store: 'settings', op: 'put', record: { ...app.data.company, id: 'company', helperRateCents: cents } }], { redraw: false })
+      }
+      await savePositions(app, draft, true)
+    }, { keep: true }),
+  }, 'Speichern')
+  const refresh = () => {
     savePositionDraft(draft)
-    const rate = helperRate(catalogEntry, app.data.company)
     const hours = Math.round(draft.helperCount * draft.helperHours * 100) / 100
-    /** @param {number} n */
-    const set = (n) => {
-      draft.helperHours = Math.max(0, Math.round(n * 100) / 100)
-      draw()
-    }
+    sum.replaceChildren(
+      el('span', {}, `${draft.helperCount} × ${formatHours(draft.helperHours)} Std. = ${formatHours(hours)} Std. × ${formatMoney(rate)}`),
+      el('span', { class: 'num' }, `${formatMoney(lineCents(hours, rate))} netto`))
+    save.disabled = hours <= 0
+  }
+  const draw = () => {
+    refresh()
     root.replaceChildren(
       bar(app, `${draft.entry.text} – Helfer`, hash(id, 'menge')),
       el('p', { class: 'b-q' }, 'Wie viele Helfer?'),
       el('div', { class: 'b-tiles three' }, ...(/** @type {const} */ ([1, 2, 3])).map((n) =>
         el('button', { class: 'b-tile', type: 'button', 'aria-pressed': String(draft.helperCount === n), onclick: () => { draft.helperCount = n; draw() } }, el('b', {}, `${n} Helfer`)))),
       el('p', { class: 'b-q' }, 'Wie lange je Helfer?'),
-      stepper(`${formatHours(draft.helperHours)} Std.`, () => set(draft.helperHours - 0.25), () => set(draft.helperHours + 0.25)),
+      amount.node,
       el('p', { class: 'muted' }, 'Vorbelegt mit deiner Zeit. Nur ändern, wenn die Helfer kürzer oder länger da waren.'),
       rate === 0
         ? el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Stundensatz Helfer, netto (€) – wird gemerkt'), rateInput)
-        : el('div', { class: 'b-card' }, el('div', { class: 'b-sum' },
-            el('span', {}, `${draft.helperCount} × ${formatHours(draft.helperHours)} Std. = ${formatHours(hours)} Std. × ${formatMoney(rate)}`),
-            el('span', { class: 'num' }, `${formatMoney(lineCents(hours, rate))} netto`))),
+        : el('div', { class: 'b-card' }, sum),
       error,
-      el('button', {
-        class: 'b-btn primary huge',
-        type: 'button',
-        disabled: hours <= 0,
-        onclick: once(async () => {
-          if (rate === 0) {
-            const cents = parseMoney(rateInput.value)
-            if (cents === null || cents === 0) {
-              error.textContent = 'Bitte den Stundensatz für Helfer eintragen.'
-              error.hidden = false
-              return false
-            }
-            await app.save([{ store: 'settings', op: 'put', record: { ...app.data.company, id: 'company', helperRateCents: cents } }], { redraw: false })
-          }
-          await savePositions(app, draft, true)
-        }, { keep: true }),
-      }, 'Speichern'),
+      save,
     )
-    if (rate === 0 && app.data.company.helperRateCents > 0) rateInput.value = moneyInput(app.data.company.helperRateCents)
   }
   draw()
   return root

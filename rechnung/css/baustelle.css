@@ -249,17 +249,6 @@ html[data-area='baustelle'] .wrap {
   color: var(--text);
   cursor: pointer;
 }
-.b-stepper output {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  border-radius: 0.75rem;
-  background: var(--chip);
-  font-size: clamp(1.2em, 6vw, 1.8em);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
 .b-chips {
   display: flex;
   flex-wrap: wrap;

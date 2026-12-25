@@ -5,7 +5,7 @@
 
 import { invoiceTotals } from '../../calc.js'
 import { formatDate, formatMoney, isValidDate, moneyInput, parseMoney, todayISO } from '../../format.js'
-import { copyPositions, dueDate, invoiceState, newId, newOpenInvoice, paidCents } from '../../model.js'
+import { copyPositions, dueDate, invoiceState, matchesSearch, newId, newOpenInvoice, paidCents } from '../../model.js'
 import { modeFor, openSince } from '../baustelle/common.js'
 import { compact, el, haptic, once } from '../dom.js'
 import { cancelAndArchive } from '../issue.js'
@@ -20,8 +20,11 @@ import { fileInvoices, filedText, unfiledBanner } from '../filing-ui.js'
 /** @typedef {import('../app-state.js').AppState} AppState */
 /** @typedef {import('../../model.js').Invoice} Invoice */
 
-/** @type {{ filter: 'alle' | 'offen' | 'unbezahlt' | 'bezahlt', year: string }} */
-const view = { filter: 'alle', year: todayISO().slice(0, 4) }
+/** Ab so vielen Rechnungen erscheint das Suchfeld. */
+const SEARCH_FROM = 6
+
+/** @type {{ filter: 'alle' | 'offen' | 'unbezahlt' | 'bezahlt', year: string, query: string }} */
+const view = { filter: 'alle', year: todayISO().slice(0, 4), query: '' }
 
 /**
  * @param {AppState} app
@@ -44,6 +47,7 @@ function statusOf(app, invoice) {
     case 'cancellation':
       return { label: `Storno zu ${original?.number ?? ''}`, cls: 'cancellation' }
     default:
+      if (paidCents(invoice.id, app.data.payments) > 0) return { label: `teilweise bezahlt, fällig am ${formatDate(dueDate(invoice))}${small}`, cls: 'issued' }
       return { label: `erstellt, fällig am ${formatDate(dueDate(invoice))}${small}`, cls: 'issued' }
   }
 }
@@ -75,11 +79,44 @@ function paymentForm(app, invoice, slot) {
               return false
             }
             await app.save([{ store: 'payments', op: 'put', record: { id: newId(), invoiceId: invoice.id, date: date.value, cents } }])
+            const left = rest - cents
+            app.notify(left > 0 ? `Teilzahlung zu ${invoice.number} erfasst, offen sind noch ${formatMoney(left)}.` : left < 0 ? `Zahlung zu ${invoice.number} erfasst – ${formatMoney(-left)} mehr als offen war.` : `${invoice.number} ist bezahlt.`)
           }, { keep: true }),
         }, 'Speichern'),
         el('button', { class: 'btn small', type: 'button', onclick: () => slot.replaceChildren() }, 'Abbrechen')),
     ),
   )
+}
+
+/**
+ * Nimmt Zahlungen zurück. Ein Fehltipp darf keine kosten: mit Rückgängig.
+ * @param {AppState} app
+ * @param {Invoice} invoice
+ * @param {readonly import('../../model.js').Payment[]} removed
+ */
+async function takeBack(app, invoice, removed) {
+  await app.save(removed.map((p) => ({ store: 'payments', op: 'delete', id: p.id })))
+  app.notify(`Zahlung zu ${invoice.number} zurückgenommen.`, async () => {
+    await app.save(removed.map((p) => ({ store: 'payments', op: 'put', record: p })))
+  })
+}
+
+/**
+ * Teilzahlungen einzeln, mit Restbetrag. Nichts, wenn es keine gibt oder eine
+ * einzige Zahlung alles beglichen hat (die nimmt der Knopf unten zurück).
+ * @param {AppState} app
+ * @param {Invoice} invoice
+ * @returns {HTMLElement | null}
+ */
+function paymentList(app, invoice) {
+  const own = app.data.payments.filter((p) => p.invoiceId === invoice.id).sort((a, b) => a.date.localeCompare(b.date))
+  const rest = (invoice.totals?.gross ?? 0) - paidCents(invoice.id, app.data.payments)
+  if (own.length === 0 || (own.length === 1 && rest <= 0)) return null
+  return el('ul', { class: 'pay-list', 'aria-label': 'Zahlungen' },
+    ...own.map((p) => el('li', {},
+      el('span', {}, `${formatDate(p.date)}: ${formatMoney(p.cents)}`),
+      el('button', { class: 'btn small', type: 'button', 'aria-label': `Zahlung vom ${formatDate(p.date)} zurücknehmen`, onclick: once(() => takeBack(app, invoice, [p]), { keep: true }) }, 'Zurücknehmen'))),
+    rest > 0 ? el('li', {}, el('b', {}, 'Noch offen'), el('b', {}, formatMoney(rest))) : null)
 }
 
 /**
@@ -124,12 +161,19 @@ function cancelForm(app, invoice, slot) {
 export function renderOfficeInvoices(app) {
   const { invoices } = app.data
   const root = el('section', { class: 'view' })
-  const draw = () => {
+  const results = el('div', { class: 'stack' })
+  const search = el('input', { type: 'search', placeholder: 'Suchen: Kunde, Nummer, Tätigkeit', 'aria-label': 'Rechnungen durchsuchen', autocomplete: 'off', enterkeyhint: 'search', value: view.query })
+  search.addEventListener('input', () => { view.query = search.value; draw(true) })
+  const nameOf = (/** @type {Invoice} */ i) => i.customer?.name ?? app.data.customers.find((c) => c.id === i.customerId)?.name ?? ''
+  /** @param {boolean} [resultsOnly] beim Tippen in der Suche: sonst verlöre das Feld den Fokus */
+  const draw = (resultsOnly = false) => {
+    const query = view.query.trim()
+    const found = query === '' ? invoices : invoices.filter((i) => matchesSearch(i, nameOf(i), query))
     const years = [...new Set([todayISO().slice(0, 4), ...invoices.filter((i) => i.date).map((i) => (i.date ?? '').slice(0, 4))])].sort().reverse()
-    const open = invoices.filter((i) => i.status === 'open')
-    const issued = invoices
-      // Unbezahlte immer aus allen Jahren – sonst wären sie am 1. Januar weg.
-      .filter((i) => i.status === 'issued' && (view.filter === 'unbezahlt' || (i.date ?? '').startsWith(view.year)))
+    const open = found.filter((i) => i.status === 'open')
+    const issued = found
+      // Suche und Unbezahlte immer aus allen Jahren – sonst wären sie am 1. Januar weg.
+      .filter((i) => i.status === 'issued' && (view.filter === 'unbezahlt' || query !== '' || (i.date ?? '').startsWith(view.year)))
       .filter((i) => {
         const state = invoiceState(i, invoices, app.data.payments, todayISO())
         if (view.filter === 'unbezahlt') return state === 'issued' || state === 'overdue'
@@ -195,6 +239,7 @@ export function renderOfficeInvoices(app) {
         el('div', { class: 'invoice-head' }, el('strong', {}, i.number ?? ''), el('span', { class: 'amount' }, formatMoney(i.totals?.gross ?? 0))),
         el('div', { class: 'muted' }, `${i.customer?.name ?? ''} · ${formatDate(i.date ?? '')}`),
         el('span', { class: `status ${status.cls}` }, status.label),
+        state === 'cancelled' || state === 'cancellation' ? null : paymentList(app, i),
         filed ? null : el('div', { class: 'unfiled-note' }, 'noch nicht abgelegt'),
         lastReminder ? el('div', { class: 'muted reminder-note' }, reminders.length === 1 ? `Erinnert am ${formatDate(lastReminder)}` : `${reminders.length}× erinnert, zuletzt am ${formatDate(lastReminder)}`) : null,
         el('div', { class: 'invoice-actions' },
@@ -212,17 +257,10 @@ export function renderOfficeInvoices(app) {
             filed ? null : el('button', { class: 'btn small', type: 'button', onpointerdown: prefetch, onclick: once(() => withPdf((r) => fileInvoices(app, [{ invoice: i, pdf: r }]).then(() => undefined))) }, 'Ablegen'),
             state === 'overdue' ? el('button', { class: 'btn small primary', type: 'button', onpointerdown: prefetch, onclick: remind }, lastReminder ? 'Nochmal erinnern' : 'Erinnerung schicken') : null,
             state === 'issued' || state === 'overdue' ? el('button', { class: 'btn small', type: 'button', onclick: () => paymentForm(app, i, slot) }, 'Zahlung erfassen') : null,
-            state === 'paid' ? el('button', {
+            state === 'paid' && app.data.payments.filter((p) => p.invoiceId === i.id).length === 1 ? el('button', {
               class: 'btn small',
               type: 'button',
-              onclick: once(async () => {
-                // Ein Fehltipp darf keine Zahlung kosten: mit Rückgängig.
-                const removed = app.data.payments.filter((p) => p.invoiceId === i.id)
-                await app.save(removed.map((p) => ({ store: 'payments', op: 'delete', id: p.id })))
-                app.notify(`Zahlung zu ${i.number} zurückgenommen.`, async () => {
-                  await app.save(removed.map((p) => ({ store: 'payments', op: 'put', record: p })))
-                })
-              }, { keep: true }),
+              onclick: once(() => takeBack(app, i, app.data.payments.filter((p) => p.invoiceId === i.id)), { keep: true }),
             }, 'Zahlung zurücknehmen') : null,
             state !== 'cancelled' && state !== 'cancellation' ? el('button', { class: 'btn small danger', type: 'button', onclick: () => cancelForm(app, i, slot) }, 'Stornieren') : null,
           )),
@@ -236,6 +274,17 @@ export function renderOfficeInvoices(app) {
     const yearSelect = el('select', { 'aria-label': 'Jahr' }, ...years.map((y) => el('option', { value: y }, y)))
     yearSelect.value = view.year
     yearSelect.addEventListener('change', () => { view.year = yearSelect.value; draw() })
+    const yearless = view.filter === 'unbezahlt' || query !== ''
+    results.replaceChildren(...compact(
+      view.filter === 'alle' && query === '' && unpaidEarlier > 0
+        ? el('button', { class: 'btn small', type: 'button', onclick: () => { view.filter = 'unbezahlt'; draw() } }, `${unpaidEarlier} unbezahlt aus früheren Jahren – anzeigen`)
+        : null,
+      view.filter === 'alle' || view.filter === 'offen' ? (openCards.length > 0 ? el('div', { class: 'stack' }, el('h2', {}, 'Offen'), ...openCards) : null) : null,
+      view.filter !== 'offen' ? el('div', { class: 'stack' }, el('h2', {}, `${view.filter === 'unbezahlt' ? 'Unbezahlt' : 'Erstellt'} ${yearless ? '(alle Jahre)' : view.year}`), ...(issuedCards.length > 0 ? issuedCards : [el('p', { class: 'muted' }, query === '' ? 'Keine Rechnungen für diese Auswahl.' : `Nichts gefunden zu „${query}“.`)])) : null,
+      view.filter === 'offen' && openCards.length === 0 && query !== '' ? el('p', { class: 'muted' }, `Nichts gefunden zu „${query}“.`) : null,
+    ))
+    yearSelect.hidden = yearless
+    if (resultsOnly) return
     root.replaceChildren(...compact(
       officeTabs('rechnungen'),
       el('h1', {}, 'Rechnungen'),
@@ -243,12 +292,9 @@ export function renderOfficeInvoices(app) {
       el('div', { class: 'row' },
         el('div', { class: 'chips', role: 'group', 'aria-label': 'Filter' }, ...filters.map(([value, label]) =>
           el('button', { class: 'chip', type: 'button', 'aria-pressed': String(view.filter === value), onclick: () => { view.filter = value; draw() } }, label))),
-        view.filter === 'unbezahlt' ? null : yearSelect),
-      view.filter === 'alle' && unpaidEarlier > 0
-        ? el('button', { class: 'btn small', type: 'button', onclick: () => { view.filter = 'unbezahlt'; draw() } }, `${unpaidEarlier} unbezahlt aus früheren Jahren – anzeigen`)
-        : null,
-      view.filter === 'alle' || view.filter === 'offen' ? (openCards.length > 0 ? el('div', { class: 'stack' }, el('h2', {}, 'Offen'), ...openCards) : null) : null,
-      view.filter !== 'offen' ? el('div', { class: 'stack' }, el('h2', {}, view.filter === 'unbezahlt' ? 'Unbezahlt (alle Jahre)' : `Erstellt ${view.year}`), ...(issuedCards.length > 0 ? issuedCards : [el('p', { class: 'muted' }, 'Keine Rechnungen für diese Auswahl.')])) : null,
+        yearSelect),
+      invoices.length >= SEARCH_FROM || query !== '' ? search : null,
+      results,
     ))
   }
   draw()

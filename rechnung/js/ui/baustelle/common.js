@@ -4,7 +4,7 @@
  */
 
 import { invoiceTotals, vatCents } from '../../calc.js'
-import { addDays, formatDate, formatMoney, localDate, todayISO } from '../../format.js'
+import { addDays, formatDate, formatHours, formatMoney, localDate, parseAmount, todayISO } from '../../format.js'
 import { serviceRange } from '../../model.js'
 import { taxModeAt } from '../../taxmode.js'
 import { el } from '../dom.js'
@@ -29,6 +29,45 @@ export function bar(_app, title, backHash, onTitle = null) {
     backHash ? el('a', { class: 'b-back', href: backHash }, icon('back', 22), 'Zurück') : null,
     onTitle ? el('h1', {}, el('button', { type: 'button', class: 'b-title-btn', onclick: onTitle }, title)) : el('h1', {}, title),
   )
+}
+
+/**
+ * Menge mit − / + und eintippbarer Zahl in der Mitte. Das Feld zeichnet sich
+ * nie selbst neu: Wer eintippt und gleich „Speichern“ antippt, trifft den Knopf.
+ * @param {{ value: number, unit: string, step: number, label?: string, onChange: (value: number) => void }} o
+ *   `label`: Text unter der Zahl, sonst die Einheit; `onChange` bekommt 0 bei leerem oder unlesbarem Feld
+ * @returns {{ node: HTMLElement, set: (value: number) => void }}
+ */
+export function amountField({ value, unit, step, label = unit, onChange }) {
+  let current = value
+  const input = el('input', { type: 'text', inputmode: 'decimal', enterkeyhint: 'done', autocomplete: 'off', maxlength: '8', 'aria-label': `Menge in ${label}` })
+  const show = () => {
+    input.value = formatHours(current)
+    input.removeAttribute('aria-invalid')
+  }
+  /** @param {number} n */
+  const set = (n) => {
+    current = Math.max(0, Math.round(Number((n * 100).toFixed(6))) / 100)
+    show()
+    onChange(current)
+  }
+  input.addEventListener('focus', () => input.select())
+  input.addEventListener('input', () => {
+    const typed = parseAmount(input.value, unit)
+    current = typed ?? 0
+    input.setAttribute('aria-invalid', String(typed === null))
+    onChange(current)
+  })
+  input.addEventListener('blur', () => { if (input.getAttribute('aria-invalid') !== 'true') show() })
+  input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur() })
+  show()
+  return {
+    node: el('div', { class: 'b-stepper' },
+      el('button', { type: 'button', 'aria-label': 'weniger', onclick: () => set(current - step) }, '−'),
+      el('label', { class: 'b-amount' }, input, el('span', {}, label)),
+      el('button', { type: 'button', 'aria-label': 'mehr', onclick: () => set(current + step) }, '+')),
+    set,
+  }
 }
 
 /**
