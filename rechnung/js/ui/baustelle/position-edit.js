@@ -1,13 +1,14 @@
 /**
- * Blatt „Position ändern“: Menge, Datum, Helferzahl; „Position löschen“ mit
+ * Blatt „Position ändern“: Text, Menge, Preis, Datum, Helferzahl; „Position löschen“ mit
  * Rückfrage im Blatt, wenn eine Helferzeile daran hängt. Geht nur, solange
  * die Rechnung offen ist.
  */
 
 import { lineCents } from '../../calc.js'
-import { addDays, formatHours, formatMoney, todayISO } from '../../format.js'
-import { quantityStep, roundQuantity } from '../../model.js'
-import { el, openSheet } from '../dom.js'
+import { addDays, formatMoney, isValidDate, moneyInput, parseMoney, todayISO } from '../../format.js'
+import { changePosition, quantityStep, roundQuantity } from '../../model.js'
+import { compact, el, once, openSheet } from '../dom.js'
+import { amountField } from './common.js'
 import { positionDetail } from './invoice.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
@@ -29,7 +30,7 @@ export function openPositionEdit(app, invoice, position) {
   const save = async () => {
     const current = app.data.invoices.find((i) => i.id === invoice.id)
     if (!current || current.status !== 'open') return close()
-    await app.save([{ store: 'invoices', op: 'put', record: { ...current, positions: current.positions.map((q) => (q.id === p.id ? p : q)) } }])
+    await app.save([{ store: 'invoices', op: 'put', record: { ...current, positions: changePosition(current.positions, { ...p, text: p.text.trim() }) } }])
     close()
   }
   const remove = async () => {
@@ -40,42 +41,78 @@ export function openPositionEdit(app, invoice, position) {
     close()
   }
 
-  const draw = () => {
-    const step = p.helper ? 0.25 : quantityStep(p.unit)
-    const value = p.helper ? p.helper.hoursEach : p.quantity
-    /** @param {number} n */
-    const set = (n) => {
-      const v = Math.max(0, roundQuantity(n))
-      if (p.helper) {
-        p.helper = { ...p.helper, hoursEach: v }
-        p.quantity = roundQuantity(p.helper.count * v)
-      } else p.quantity = v
-      draw()
+  const text = el('input', { type: 'text', autocomplete: 'off', value: p.text })
+  const price = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: moneyInput(p.unitCents) })
+  const date = el('input', { type: 'date', max: today, value: p.date, 'aria-label': 'Datum' })
+  const summary = el('p', { class: 'muted', 'aria-live': 'polite' })
+  const error = el('p', { class: 'card error', role: 'alert', hidden: true })
+  const saveButton = el('button', { class: 'b-btn primary', type: 'button', onclick: once(save) }, 'Fertig')
+  const days = el('div', { class: 'b-chips', role: 'group', 'aria-label': 'Datum' })
+  const helpers = el('div', { class: 'b-tiles three', role: 'group', 'aria-label': 'Helfer' })
+  const deleteBox = el('div', { class: 'stack' })
+  let priceOk = true
+
+  /** Zeichnet nur, was sich aus den Feldern ergibt – die Felder selbst behalten Fokus und Cursor. */
+  const refresh = () => {
+    const problem = p.text.trim() === '' ? 'Die Bezeichnung fehlt.' : !priceOk ? 'Der Preis ist nicht lesbar.' : p.quantity <= 0 ? 'Die Menge fehlt.' : ''
+    error.textContent = problem
+    error.hidden = problem === ''
+    saveButton.disabled = problem !== ''
+    summary.textContent = `${positionDetail(p)} · Betrag netto: ${formatMoney(lineCents(p.quantity, p.unitCents))}`
+    /** @param {string} iso */
+    const pick = (iso) => { p.date = date.value = iso; refresh() }
+    days.replaceChildren(
+      el('button', { type: 'button', 'aria-pressed': String(p.date === today), onclick: () => pick(today) }, 'Heute'),
+      el('button', { type: 'button', 'aria-pressed': String(p.date === addDays(today, -1)), onclick: () => pick(addDays(today, -1)) }, 'Gestern'))
+    if (p.helper) {
+      helpers.replaceChildren(...(/** @type {const} */ ([1, 2, 3])).map((n) =>
+        el('button', { class: 'b-tile', type: 'button', style: 'min-height:3.25rem', 'aria-pressed': String(p.helper?.count === n), onclick: () => { if (p.helper) { p.helper = { ...p.helper, count: n }; p.quantity = roundQuantity(n * p.helper.hoursEach) } refresh() } }, el('b', {}, `${n} Helfer`))))
     }
-    body.replaceChildren(
-      el('div', { class: 'b-bar' }, el('h1', {}, 'Position ändern'), el('button', { class: 'b-back', type: 'button', onclick: () => close() }, 'Abbrechen')),
-      el('div', { class: 'b-card' }, el('b', {}, p.text), el('span', { class: 'muted' }, positionDetail(p))),
-      ...(p.helper
-        ? [el('div', { class: 'b-tiles three', role: 'group', 'aria-label': 'Helfer' }, ...(/** @type {const} */ ([1, 2, 3])).map((n) =>
-            el('button', { class: 'b-tile', type: 'button', style: 'min-height:3.25rem', 'aria-pressed': String(p.helper?.count === n), onclick: () => { if (p.helper) { p.helper = { ...p.helper, count: n }; p.quantity = roundQuantity(n * p.helper.hoursEach) } draw() } }, el('b', {}, `${n} Helfer`))))]
-        : []),
-      el('div', { class: 'b-stepper' },
-        el('button', { type: 'button', 'aria-label': 'weniger', onclick: () => set(value - step) }, '−'),
-        el('output', {}, `${formatHours(value)} ${p.helper ? 'Std. je Helfer' : p.unit}`),
-        el('button', { type: 'button', 'aria-label': 'mehr', onclick: () => set(value + step) }, '+')),
-      el('div', { class: 'b-chips', role: 'group', 'aria-label': 'Datum' },
-        el('button', { type: 'button', 'aria-pressed': String(p.date === today), onclick: () => { p.date = today; draw() } }, 'Heute'),
-        el('button', { type: 'button', 'aria-pressed': String(p.date === addDays(today, -1)), onclick: () => { p.date = addDays(today, -1); draw() } }, 'Gestern')),
-      el('p', { class: 'muted' }, `Betrag netto: ${formatMoney(lineCents(p.quantity, p.unitCents))}`),
-      el('button', { class: 'b-btn primary', type: 'button', disabled: p.quantity <= 0, onclick: save }, 'Fertig'),
-      confirming
-        ? el('div', { class: 'card error stack' },
-            el('span', {}, `Die Helferzeile „${partner?.text ?? ''}“ wird mit gelöscht.`),
-            el('button', { class: 'b-btn danger', type: 'button', onclick: remove }, 'Beide löschen'),
-            el('button', { class: 'b-btn', type: 'button', onclick: () => { confirming = false; draw() } }, 'Abbrechen'))
-        : el('button', { class: 'b-btn danger', type: 'button', onclick: () => { if (partner) { confirming = true; draw() } else void remove() } }, 'Position löschen'),
-    )
   }
-  draw()
+  const drawDelete = () => deleteBox.replaceChildren(
+    confirming
+      ? el('div', { class: 'card error stack' },
+          el('span', {}, `Die Helferzeile „${partner?.text ?? ''}“ wird mit gelöscht.`),
+          el('button', { class: 'b-btn danger', type: 'button', onclick: once(remove) }, 'Beide löschen'),
+          el('button', { class: 'b-btn', type: 'button', onclick: () => { confirming = false; drawDelete() } }, 'Abbrechen'))
+      : el('button', { class: 'b-btn danger', type: 'button', onclick: once(async () => { if (partner) { confirming = true; drawDelete() } else await remove() }) }, 'Position löschen'))
+  const amount = amountField({
+    value: p.helper ? p.helper.hoursEach : p.quantity,
+    unit: p.helper ? 'Std.' : p.unit,
+    step: p.helper ? 0.25 : quantityStep(p.unit),
+    label: p.helper ? 'Std. je Helfer' : p.unit,
+    onChange: (n) => {
+      if (p.helper) {
+        p.helper = { ...p.helper, hoursEach: n }
+        p.quantity = roundQuantity(p.helper.count * n)
+      } else p.quantity = n
+      refresh()
+    },
+  })
+  text.addEventListener('input', () => { p.text = text.value; refresh() })
+  price.addEventListener('input', () => {
+    const cents = parseMoney(price.value)
+    priceOk = cents !== null
+    if (cents !== null) p.unitCents = cents
+    refresh()
+  })
+  date.addEventListener('change', () => { if (isValidDate(date.value)) { p.date = date.value; refresh() } })
+  body.append(...compact(
+    el('div', { class: 'b-bar' }, el('h1', {}, 'Position ändern'), el('button', { class: 'b-back', type: 'button', onclick: () => close() }, 'Abbrechen')),
+    el('label', { class: 'field' }, el('span', { class: 'field-label' }, 'Bezeichnung (steht so auf der Rechnung)'), text),
+    p.helper ? helpers : null,
+    amount.node,
+    el('label', { class: 'field' }, el('span', { class: 'field-label' }, `Preis netto je ${p.unit} (€)`), price),
+    el('span', { class: 'b-label' }, 'Wann?'),
+    days,
+    date,
+    summary,
+    error,
+    saveButton,
+    deleteBox,
+    el('small', { class: 'muted' }, partner ? 'Datum und Bezeichnung gelten auch für die Helferzeile. Die Stammdaten bleiben unverändert.' : 'Gilt nur für diese Position, die Stammdaten bleiben unverändert.'),
+  ))
+  refresh()
+  drawDelete()
   const close = openSheet(body)
 }

@@ -289,12 +289,50 @@ a.b-btn {
 .b-stepper button:active {
   background: var(--tile-pressed);
 }
-.b-stepper output {
+/* Menge: große Zahl zum Antippen und Eintippen, Einheit darunter. */
+.b-amount {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.b-amount input[type='text'] {
+  min-height: 0;
+  width: 100%;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: var(--bw) dashed var(--line);
+  border-radius: 0;
   background: transparent;
+  color: var(--text);
   font-family: var(--font-num);
   font-weight: 600;
-  font-size: clamp(1.8em, 11vw, var(--fs-num));
-  line-height: 1;
+  font-size: clamp(1.8rem, 11vw, var(--fs-num));
+  line-height: 1.1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.b-amount input[type='text'][aria-invalid='true'] {
+  border-bottom-color: var(--danger);
+  color: var(--danger);
+}
+.pay-list {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+.pay-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .b-chips {
   gap: var(--gap);

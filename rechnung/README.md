@@ -31,6 +31,8 @@ installierte App; die Daten verlassen das Gerät nicht.
    Tag (heute, gestern, anderes). Bei Arbeit folgt **„Hat jemand geholfen?“** –
    *Nein* speichert sofort, *Ja* fragt nach Anzahl und Zeit der Helfer und legt
    eine eigene Helferzeile an.
+   Die große Zahl lässt sich antippen und eintippen (`137`, `12,75`, `1:30`).
+   Beim Ändern einer Position gehen Text, Preis, Menge und jedes Datum.
 3. Nach jedem Speichern gibt es ein paar Sekunden lang **Rückgängig**.
    Positionen antippen zum Ändern oder Löschen, solange die Rechnung offen ist.
    **„Wie beim letzten Mal“** übernimmt die Positionen der letzten Rechnung an

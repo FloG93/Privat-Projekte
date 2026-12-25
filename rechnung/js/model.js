@@ -288,6 +288,61 @@ export function helperPosition(own, count, hoursEach, rateCents) {
 }
 
 /**
+ * Ersetzt eine geänderte Position. Ihre Helferzeile zieht bei Datum und Text
+ * mit, solange beides noch zusammengehörte – sonst stünde die Hilfe an einem
+ * anderen Tag als die Arbeit.
+ * @param {readonly Position[]} positions
+ * @param {Position} changed
+ * @returns {Position[]}
+ */
+export function changePosition(positions, changed) {
+  const old = positions.find((p) => p.id === changed.id)
+  return positions.map((p) => {
+    if (p.id === changed.id) return changed
+    if (!old || p.pairedWith !== changed.id) return p
+    return {
+      ...p,
+      date: p.date === old.date ? changed.date : p.date,
+      text: p.text === `${old.text} – Helfer` ? `${changed.text} – Helfer` : p.text,
+    }
+  })
+}
+
+/**
+ * Katalog nach Häufigkeit: zuerst, was in den letzten zwölf Monaten am
+ * öftesten erfasst wurde, dann alphabetisch. Stornos und Helferzeilen zählen
+ * nicht mit.
+ * @param {readonly CatalogEntry[]} entries
+ * @param {readonly Pick<Invoice, 'positions' | 'cancels'>[]} invoices
+ * @param {string} todayISO
+ * @returns {CatalogEntry[]}
+ */
+export function byUsage(entries, invoices, todayISO) {
+  const since = addDays(todayISO, -365)
+  /** @type {Map<string, number>} */
+  const used = new Map()
+  for (const invoice of invoices) {
+    if (invoice.cancels !== null) continue
+    for (const p of invoice.positions) {
+      if (p.catalogId && !p.helper && p.date >= since) used.set(p.catalogId, (used.get(p.catalogId) ?? 0) + 1)
+    }
+  }
+  return [...entries].sort((a, b) => (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0) || a.text.localeCompare(b.text, 'de'))
+}
+
+/**
+ * Passt eine Rechnung zur Suche? Alle Wörter müssen vorkommen – in Kunde,
+ * Nummer, Name der Rechnung oder Positionen.
+ * @param {Invoice} invoice
+ * @param {string} customerName
+ * @param {string} query
+ */
+export function matchesSearch(invoice, customerName, query) {
+  const text = [customerName, invoice.number ?? '', invoice.title, ...invoice.positions.map((p) => p.text)].join(' ').toLocaleLowerCase('de')
+  return query.toLocaleLowerCase('de').split(/\s+/).every((word) => text.includes(word))
+}
+
+/**
  * Helfer-Satz: der eigene der Tätigkeit, sonst die Firmenvorgabe.
  * @param {CatalogEntry | null} entry
  * @param {Company} company

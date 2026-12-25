@@ -17,7 +17,7 @@ import { importLegacy } from './ui/import-legacy.js'
 import { showInstallHint, updateOfflineStatus } from './ui/install-hint.js'
 import { bottomNav } from './ui/bottom-nav.js'
 import { parseRoute, routeHash } from './ui/router.js'
-import { hideSplash } from './ui/splash.js'
+import { hideSplash, skippableSplash } from './ui/splash.js'
 import { viewFor } from './ui/views.js'
 import { TEST_CHANNEL, TEST_DB, isTestMode } from './test-mode.js'
 import { seedTestData, showTestBand } from './ui/test-mode-ui.js'
@@ -175,6 +175,7 @@ function askTaxMode(app) {
 }
 
 async function start() {
+  skippableSplash()
   const id = deviceId()
   const test = isTestMode()
   let persistent = true

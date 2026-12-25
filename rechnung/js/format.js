@@ -51,6 +51,18 @@ export function parseHours(text) {
 }
 
 /**
+ * Liest eine Menge: Stunden auch als „1:30“, sonst eine Zahl mit Komma,
+ * gerundet auf zwei Stellen.
+ * @param {string} text
+ * @param {string} unit z. B. „Std.“, „km“
+ * @returns {number | null} null bei leerem Feld, Unsinn oder negativen Werten
+ */
+export function parseAmount(text, unit) {
+  const value = unit === 'Std.' ? parseHours(text) : parseNum(text)
+  return value !== null && value >= 0 ? roundHours(value) : null
+}
+
+/**
  * Liest einen Eurobetrag und liefert Cent.
  * @param {string} text „65“, „65,5“ oder „1.234,56 €“
  * @returns {number | null} null bei Unsinn oder negativen Werten

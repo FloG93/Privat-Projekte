@@ -8,6 +8,7 @@
  *   sonst blitzt er nur kurz auf;
  * - sofort, sobald ein Hinweis erscheint (`addBanner` in `main.js`) oder der
  *   Startschutz eine Meldung zeigt (`boot-guard.js` entfernt ihn selbst);
+ * - auf einen Tipp hin, sobald die App bereit ist (`skippableSplash`);
  * - spätestens nach 8 Sekunden per CSS, falls gar kein Skript läuft.
  */
 
@@ -30,6 +31,19 @@ export function splashDelay(sinceStart, now) {
   return now ? 0 : Math.max(0, Math.round(SPLASH_MIN_MS - sinceStart))
 }
 
+let tapped = false
+
+/**
+ * Ein Tipp überspringt die Mindestzeit. Ist die App noch nicht so weit, merkt
+ * er sich nur – sonst käme eine leere Seite zum Vorschein.
+ */
+export function skippableSplash() {
+  document.querySelector('#splash')?.addEventListener('click', () => {
+    tapped = true
+    if (/** @type {any} */ (window).__rechnungReady) hideSplash({ now: true })
+  })
+}
+
 /**
  * Blendet den Startbildschirm aus und entfernt ihn danach. Mehrfach aufrufen
  * schadet nicht; `now` überholt ein noch wartendes Ausblenden.
@@ -41,5 +55,5 @@ export function hideSplash({ now = false } = {}) {
   setTimeout(() => {
     box.classList.add('out')
     setTimeout(() => box.remove(), FADE_MS + 100)
-  }, splashDelay(performance.now(), now))
+  }, splashDelay(performance.now(), now || tapped))
 }
