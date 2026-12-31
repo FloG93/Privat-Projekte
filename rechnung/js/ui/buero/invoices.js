@@ -294,6 +294,7 @@ export function renderOfficeInvoices(app) {
           el('button', { class: 'chip', type: 'button', 'aria-pressed': String(view.filter === value), onclick: () => { view.filter = value; draw() } }, label))),
         yearSelect),
       invoices.length >= SEARCH_FROM || query !== '' ? search : null,
+      app.data.quotes.length > 0 ? el('a', { class: 'btn', href: routeHash({ area: 'baustelle', screen: 'angebote', params: {} }) }, 'Zu den Angeboten') : null,
       results,
     ))
   }

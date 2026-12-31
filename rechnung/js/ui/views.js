@@ -8,6 +8,7 @@ import { renderDayEnd, renderDone, renderReview } from './baustelle/finish.js'
 import { renderInvoice, setPositionEditHandler } from './baustelle/invoice.js'
 import { openPositionEdit } from './baustelle/position-edit.js'
 import { renderAmount, renderFree, renderHelper, renderKind, renderPick } from './baustelle/position-steps.js'
+import { renderQuote, renderQuoteNew, renderQuotes } from './baustelle/quotes.js'
 import { renderResume } from './baustelle/resume.js'
 import { renderCustomerNew, renderStart } from './baustelle/start.js'
 import { renderOfficeBackup } from './buero/backup.js'
@@ -44,6 +45,10 @@ export const VIEWS = {
   'baustelle/abschluss': (app, route) => renderDayEnd(app, route),
   'baustelle/pruefen': (app, route) => renderReview(app, route),
   'baustelle/fertig': (app, route) => renderDone(app, route),
+  'baustelle/angebote': (app) => renderQuotes(app),
+  'baustelle/angebot-neu': (app) => renderQuoteNew(app),
+  'baustelle/angebot-kunde': (app) => renderCustomerNew(app, true),
+  'baustelle/angebot': (app, route) => renderQuote(app, route),
   'buero/rechnungen': (app) => renderOfficeInvoices(app),
   'buero/statistik': (app) => renderOfficeStats(app),
   'buero/stammdaten': (app, route) => renderOfficeMaster(app, route),

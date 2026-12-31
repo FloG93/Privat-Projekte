@@ -21,9 +21,9 @@
  */
 
 export const DB_NAME = 'rechnung'
-// 2: Speicher „reminders“ (Zahlungserinnerungen). Fehlende Speicher legt das Upgrade an, Daten bleiben.
-export const DB_VERSION = 2
-export const STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'payments', 'reminders', 'pdfs', 'log', 'snapshots'])
+// 3: Speicher „quotes“ (Angebote). 2: Speicher „reminders“ (Zahlungserinnerungen). Fehlende Speicher legt das Upgrade an, Daten bleiben.
+export const DB_VERSION = 3
+export const STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'quotes', 'payments', 'reminders', 'pdfs', 'log', 'snapshots'])
 
 /** @typedef {typeof STORES[number]} StoreName */
 /** @typedef {{ id: string } & Record<string, any>} StoredRecord */

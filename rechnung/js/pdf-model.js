@@ -8,6 +8,7 @@ import { lineCents } from './calc.js'
 import { daysText, formatDate, formatHours, formatIban, formatMoney } from './format.js'
 import { epcPayload } from './girocode.js'
 import { dueDate, serviceRange } from './model.js'
+import { KIND_NAMES } from './quote.js'
 
 /** @typedef {import('./model.js').Invoice} Invoice */
 /** @typedef {import('./model.js').Position} Position */
@@ -23,6 +24,8 @@ import { dueDate, serviceRange } from './model.js'
  * @property {[string, string][]} bank Bankverbindung, leer bei Storno oder ohne IBAN
  * @property {string | null} giroCode Inhalt des GiroCodes (QR zum Bezahlen), null = keiner
  * @property {boolean} isCancellation
+ * @property {boolean} [isQuote] Angebot: ohne Datumsspalte und ohne Bankdaten in der Fußzeile
+ * @property {string} [intro] statt des Satzes aus den Firmendaten
  */
 
 const RETENTION_NOTE = 'Sie sind gesetzlich verpflichtet, diese Rechnung zwei Jahre lang aufzubewahren (§ 14b Abs. 1 Satz 5 UStG).'
@@ -42,6 +45,91 @@ function quantityText(quantity) {
 function quantityCell(p) {
   if (p.helper) return `${p.helper.count} × ${quantityText(p.helper.hoursEach)} = ${quantityText(p.quantity)} Std.`
   return `${quantityText(p.quantity)} ${p.unit}`
+}
+
+/**
+ * Positionen in Gruppen (Arbeit und Fahrt, Material und Entsorgung).
+ * @param {readonly Position[]} positions
+ * @param {import('./calc.js').Totals} totals
+ * @param {boolean} regular
+ * @returns {PdfModel['groups']}
+ */
+function buildGroups(positions, totals, regular) {
+  let pos = 0
+  /** @param {Position} p @returns {PdfRow} */
+  const row = (p) => ({
+    pos: String(++pos),
+    date: formatDate(p.date),
+    text: p.text,
+    quantity: quantityCell(p),
+    unitPrice: formatMoney(p.unitCents),
+    vat: regular ? `${p.vatRate} %` : '',
+    net: formatMoney(lineCents(p.quantity, p.unitCents)),
+  })
+  const labor = positions.filter((p) => p.labor)
+  const other = positions.filter((p) => !p.labor)
+  return labor.length > 0 && other.length > 0
+    ? [
+        { title: 'Arbeits- und Fahrtkosten', rows: labor.map(row), subtotal: formatMoney(totals.labor.net) },
+        { title: 'Material und Entsorgung', rows: other.map(row), subtotal: formatMoney(totals.other.net) },
+      ]
+    : [{ title: '', rows: [...labor, ...other].map(row), subtotal: null }]
+}
+
+/**
+ * @param {import('./calc.js').Totals} totals
+ * @param {boolean} regular
+ * @param {string} label Bezeichnung des Endbetrags
+ * @returns {PdfModel['totals']}
+ */
+function buildTotals(totals, regular, label) {
+  return regular
+    ? [
+        ['Summe netto', formatMoney(totals.net), false],
+        ...totals.byRate.map((r) => /** @type {[string, string, boolean]} */ ([`zzgl. ${r.rate} % USt`, formatMoney(r.vat), false])),
+        [label, formatMoney(totals.gross), true],
+      ]
+    : [[label, formatMoney(totals.gross), true]]
+}
+
+/**
+ * Angebot oder Kostenvoranschlag. Bewusst ohne alles, was nach Rechnung
+ * aussieht: keine Zahlungsaufforderung, keine Bankverbindung, kein GiroCode.
+ * @param {import('./quote.js').Quote} quote verschickt
+ * @returns {PdfModel}
+ */
+export function buildQuoteModel(quote) {
+  const { company, customer, totals } = quote
+  if (quote.status === 'draft' || !company || !customer || !totals || !quote.number || !quote.date) throw new Error('Ein PDF gibt es nur für fertige Angebote.')
+  const regular = quote.taxMode === 'regular'
+  const estimate = quote.kind === 'estimate'
+  /** @type {[string, string][]} */
+  const info = [['Nummer', quote.number], ['Datum', formatDate(quote.date)], ['Gültig bis', formatDate(quote.validUntil)]]
+  if (customer.customerNumber.trim() !== '') info.push(['Kundennummer', customer.customerNumber])
+  const notes = [
+    estimate
+      ? 'Dieser Kostenvoranschlag ist unverbindlich. Berechnet wird der tatsächliche Aufwand. Zeichnet sich ab, dass es wesentlich teurer wird, melde ich mich vorher bei Ihnen.'
+      : 'Die genannten Leistungen führe ich zum angegebenen Festpreis aus. Zusätzliche Leistungen berechne ich nur nach Absprache.',
+    `${estimate ? 'Die Preise gelten' : 'Dieses Angebot gilt'} bis zum ${formatDate(quote.validUntil)}.`,
+  ]
+  if (!regular && company.smallBusinessNote.trim() !== '') notes.push(company.smallBusinessNote)
+  notes.push('Ich freue mich auf Ihren Auftrag.')
+  const boxes = customer.kind === 'private' && company.show35a && totals.labor.net > 0
+    ? [`Darin enthalten sind voraussichtlich ${formatMoney(totals.labor.gross)} Arbeits- und Fahrtkosten, die nach § 35a EStG steuerlich begünstigt sein können.`]
+    : []
+  return {
+    title: `${KIND_NAMES[quote.kind]} Nr. ${quote.number}`,
+    info,
+    groups: buildGroups(quote.positions, totals, regular),
+    totals: buildTotals(totals, regular, estimate ? 'Geschätzter Gesamtbetrag' : 'Gesamtbetrag'),
+    boxes,
+    notes,
+    bank: [],
+    giroCode: null,
+    isCancellation: false,
+    isQuote: true,
+    intro: company.quoteIntro,
+  }
 }
 
 /**
@@ -69,35 +157,8 @@ export function buildPdfModel(invoice, original) {
   ]
   if (customer.customerNumber.trim() !== '') info.push(['Kundennummer', customer.customerNumber])
 
-  let pos = 0
-  /** @param {Position} p @returns {PdfRow} */
-  const row = (p) => ({
-    pos: String(++pos),
-    date: formatDate(p.date),
-    text: p.text,
-    quantity: quantityCell(p),
-    unitPrice: formatMoney(p.unitCents),
-    vat: regular ? `${p.vatRate} %` : '',
-    net: formatMoney(lineCents(p.quantity, p.unitCents)),
-  })
-  const labor = invoice.positions.filter((p) => p.labor)
-  const other = invoice.positions.filter((p) => !p.labor)
-  const groups =
-    labor.length > 0 && other.length > 0
-      ? [
-          { title: 'Arbeits- und Fahrtkosten', rows: labor.map(row), subtotal: formatMoney(totals.labor.net) },
-          { title: 'Material und Entsorgung', rows: other.map(row), subtotal: formatMoney(totals.other.net) },
-        ]
-      : [{ title: '', rows: [...labor, ...other].map(row), subtotal: null }]
-
-  /** @type {[string, string, boolean][]} */
-  const totalLines = regular
-    ? [
-        ['Summe netto', formatMoney(totals.net), false],
-        ...totals.byRate.map((r) => /** @type {[string, string, boolean]} */ ([`zzgl. ${r.rate} % USt`, formatMoney(r.vat), false])),
-        ['Gesamtbetrag', formatMoney(totals.gross), true],
-      ]
-    : [['Gesamtbetrag', formatMoney(totals.gross), true]]
+  const groups = buildGroups(invoice.positions, totals, regular)
+  const totalLines = buildTotals(totals, regular, 'Gesamtbetrag')
 
   /** @type {string[]} */
   const boxes = []

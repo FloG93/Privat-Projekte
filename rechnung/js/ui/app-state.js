@@ -42,6 +42,7 @@ import { DEFAULT_COMPANY } from '../model.js'
  * @property {Customer[]} customers
  * @property {CatalogEntry[]} catalog
  * @property {Invoice[]} invoices
+ * @property {import('../quote.js').Quote[]} quotes Angebote
  * @property {Payment[]} payments
  * @property {Reminder[]} reminders Zahlungserinnerungen
  * @property {import('../filing.js').FilingRecord} filing welche Rechnungen schon abgelegt sind
@@ -72,6 +73,7 @@ export async function loadData(repo) {
     customers: await repo.all('customers'),
     catalog: await repo.all('catalog'),
     invoices: await repo.all('invoices'),
+    quotes: await repo.all('quotes'),
     payments: await repo.all('payments'),
     reminders: await repo.all('reminders'),
     filing: normalizeFiling(await repo.get('settings', FILING_ID)),

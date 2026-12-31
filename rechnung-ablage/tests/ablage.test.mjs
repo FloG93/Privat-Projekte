@@ -43,6 +43,7 @@ describe('Sichern und Zurückholen', () => {
     const { url, dataDir } = await startServer()
     const code = await newCode()
     const repo = await device(2)
+    await repo.apply([{ store: 'quotes', op: 'put', record: { id: 'q1', status: 'sent', number: 'A-2026-001', customerId: 'k1', pdfId: 'pdf-q1' } }, { store: 'pdfs', op: 'put', record: { ...(await repo.get('pdfs', 'pdf-r1')), id: 'pdf-q1', invoiceId: undefined, quoteId: 'q1' } }])
     const synced = []
     const nas = createNasSync({ repo, storage: storage(), onSynced: (at) => { synced.push(at) } })
     nas.connect({ url, key: KEY, code })
@@ -61,6 +62,7 @@ describe('Sichern und Zurückholen', () => {
     await restoreAll(fresh, payload)
     other.adopt(latest.id)
     assert.equal((await fresh.all('invoices')).length, 2)
+    assert.deepEqual([(await fresh.all('quotes')).length, (await fresh.all('pdfs')).length], [1, 3])
     assert.equal((await fresh.get('customers', 'k1')).name, 'Familie Geheim')
     // Das neue Handy sichert weiter, das alte merkt es und überschreibt nichts.
     await issue(fresh, 3)

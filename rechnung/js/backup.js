@@ -15,14 +15,14 @@ import { slimLogEntry } from './repo.js'
 /** @typedef {import('./repo.js').Repo} Repo */
 /** @typedef {import('./repo.js').StoreName} StoreName */
 /** @typedef {import('./repo.js').Change} Change */
-/** @typedef {'settings' | 'customers' | 'catalog' | 'invoices' | 'payments' | 'reminders' | 'pdfs' | 'log'} ExportStore */
+/** @typedef {'settings' | 'customers' | 'catalog' | 'invoices' | 'quotes' | 'payments' | 'reminders' | 'pdfs' | 'log'} ExportStore */
 /** @typedef {{ format: 'rechnung-daten', version: 1, exportedAt: string, stores: Partial<Record<ExportStore, any[]>> }} Payload */
 /** @typedef {{ id: string, invoiceId: string, sha256: string, data: string }} PdfRecord PDF als Base64 mit SHA-256 */
 
 /** @type {ExportStore[]} */
-const EXPORT_STORES = ['settings', 'customers', 'catalog', 'invoices', 'payments', 'reminders', 'pdfs', 'log']
+const EXPORT_STORES = ['settings', 'customers', 'catalog', 'invoices', 'quotes', 'payments', 'reminders', 'pdfs', 'log']
 /** Was ein Zwischenstand enthält: alles, was man versehentlich ändern kann. */
-export const SNAPSHOT_STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'payments', 'reminders'])
+export const SNAPSHOT_STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'quotes', 'payments', 'reminders'])
 const KEEP_SNAPSHOTS = 30
 const NOT_A_BACKUP = 'Das ist keine Sicherung dieser App.'
 
@@ -74,11 +74,16 @@ export async function verifyPayload(payload) {
   counts.customers = Array.isArray(stores['customers']) ? stores['customers'].length : 0
   counts.pdfs = pdfs.length
   const byId = new Map(pdfs.map((p) => [p.id, p]))
-  for (const invoice of invoices) {
-    if (invoice?.status !== 'issued') continue
-    const pdf = byId.get(invoice.pdfId)
+  /** @type {any[]} */
+  const quotes = Array.isArray(stores['quotes']) ? stores['quotes'] : []
+  const documents = [
+    ...invoices.filter((i) => i?.status === 'issued').map((i) => ({ label: `Rechnung ${i.number}`, pdfId: i.pdfId })),
+    ...quotes.filter((q) => q && q.status !== 'draft').map((q) => ({ label: `Angebot ${q.number}`, pdfId: q.pdfId })),
+  ]
+  for (const { label, pdfId } of documents) {
+    const pdf = byId.get(pdfId)
     if (!pdf) {
-      problems.push(`Rechnung ${invoice.number}: Das PDF fehlt.`)
+      problems.push(`${label}: Das PDF fehlt.`)
       continue
     }
     let hash = ''
@@ -87,7 +92,7 @@ export async function verifyPayload(payload) {
     } catch {
       hash = ''
     }
-    if (hash !== pdf.sha256) problems.push(`Rechnung ${invoice.number}: Das PDF ist verändert.`)
+    if (hash !== pdf.sha256) problems.push(`${label}: Das PDF ist verändert.`)
   }
   return { ok: problems.length === 0, counts, problems }
 }
@@ -101,7 +106,7 @@ export async function verifyPayload(payload) {
  * ginge beim Einspielen einer älteren Sicherung das Archiv verloren und eine
  * schon verschickte Nummer würde neu vergeben. Gehört eine Nummer hier zu
  * einer anderen Rechnung als in der Sicherung (fremde Sicherung), wird nichts
- * eingespielt.
+ * eingespielt. Verschickte Angebote, die in der Sicherung fehlen, bleiben auch.
  * @param {Repo} repo
  * @param {Payload} payload
  * @returns {Promise<{ keptIssued: string[] }>} Nummern der behaltenen Rechnungen
@@ -119,6 +124,11 @@ export async function restoreAll(repo, payload) {
   await takeSnapshot(repo, 'vor dem Einspielen')
   const snapshots = await repo.all('snapshots')
   const keptIds = new Set(kept.map((i) => i.id))
+  const incomingQuotes = payload.stores.quotes ?? []
+  const quoteIds = new Set(incomingQuotes.map((q) => q.id))
+  // Sicherungen vor Version 29 kennen keine Angebote: dann bleiben alle.
+  const keptQuotes = (await repo.all('quotes')).filter((q) => !quoteIds.has(q.id) && (payload.stores.quotes === undefined || q.status !== 'draft'))
+  const keptQuotePdfs = new Set(keptQuotes.map((q) => q.pdfId).filter(Boolean))
   /** @param {'pdfs' | 'payments' | 'reminders'} name @param {(record: any) => boolean} belongs */
   const keep = async (name, belongs) => {
     /** @type {any[]} */
@@ -135,7 +145,8 @@ export async function restoreAll(repo, payload) {
     ...payload.stores,
     ...(payload.stores.settings ? { settings: [...incomingSettings.filter((r) => r?.id !== FILING_ID), filing] } : {}),
     invoices: [...incoming, ...kept],
-    pdfs: await keep('pdfs', (p) => keptIds.has(p.invoiceId)),
+    quotes: [...incomingQuotes, ...keptQuotes],
+    pdfs: await keep('pdfs', (p) => keptIds.has(p.invoiceId) || keptQuotePdfs.has(p.id)),
     payments: await keep('payments', (p) => keptIds.has(p.invoiceId)),
     // Ältere Sicherungen kennen keine Erinnerungen: dann die vorhandenen behalten.
     reminders: payload.stores.reminders === undefined ? await repo.all('reminders') : await keep('reminders', (r) => keptIds.has(r.invoiceId)),
@@ -251,12 +262,15 @@ export async function restoreSnapshot(repo, snapshotId) {
       if (name === 'settings' && record.id === FILING_ID) continue
       if (beforeIds.has(record.id)) continue
       if (name === 'invoices' && record.status === 'issued') keptIssued.push(record.number)
+      // Verschickte Angebote hat der Kunde: nie löschen oder zurückdrehen.
+      else if (name === 'quotes' && record.status !== 'draft') continue
       else changes.push({ store: name, op: 'delete', id: record.id })
     }
     for (const record of before) {
       if (name === 'settings' && record.id === FILING_ID) continue
       const now = currentById.get(record.id)
       if (name === 'invoices' && now?.status === 'issued') continue
+      if (name === 'quotes' && now && now.status !== 'draft') continue
       if (now && JSON.stringify(now) === JSON.stringify(record)) continue
       changes.push({ store: name, op: 'put', record })
     }

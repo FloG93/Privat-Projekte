@@ -7,7 +7,7 @@
 // Worker ein eigenes Präfix, beantwortet nur seine eigenen Dateien (SHELL) und
 // löscht beim Aktivieren nur eigene Altstände.
 const CACHE_PREFIX = 'pp-rechnung-';
-const CACHE = CACHE_PREFIX + 'v28';
+const CACHE = CACHE_PREFIX + 'v29';
 const ASSETS = [
   './',
   './index.html',
@@ -48,6 +48,7 @@ const ASSETS = [
   './js/pdf-model.js',
   './js/pdf.js',
   './js/privacy.js',
+  './js/quote.js',
   './js/repo.js',
   './js/settings-check.js',
   './js/share-text.js',
@@ -83,12 +84,14 @@ const ASSETS = [
   './vendor/pdfjs/pdf.worker.min.mjs',
   './vendor/qrcode/qrcode-generator.js',
   './js/ui/baustelle/common.js',
+  './js/ui/baustelle/draft-doc.js',
   './js/ui/baustelle/finish.js',
   './js/ui/baustelle/invoice.js',
   './js/ui/baustelle/master-sheet.js',
   './js/ui/baustelle/position-draft.js',
   './js/ui/baustelle/position-edit.js',
   './js/ui/baustelle/position-steps.js',
+  './js/ui/baustelle/quotes.js',
   './js/ui/baustelle/resume.js',
   './js/ui/baustelle/start.js',
   './js/ui/buero/backup.js',

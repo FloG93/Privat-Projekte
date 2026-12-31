@@ -8,6 +8,7 @@ import { el, once } from '../dom.js'
 import { icon } from '../icons.js'
 import { routeHash } from '../router.js'
 import { bar, openSince } from './common.js'
+import { quotesOnStart, startQuote } from './quotes.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
 /** @typedef {import('../../model.js').Customer} Customer */
@@ -96,15 +97,18 @@ export function renderStart(app) {
     el('p', { class: 'b-q' }, 'Für wen arbeitest du heute?'),
     search,
     lists,
+    quotesOnStart(app),
   )
 }
 
 /**
- * „Wer ist der Kunde?“ – nur das Nötigste, dann sofort eine offene Rechnung.
+ * „Wer ist der Kunde?“ – nur das Nötigste, dann sofort eine offene Rechnung
+ * (oder ein Angebots-Entwurf).
  * @param {AppState} app
+ * @param {boolean} [forQuote]
  * @returns {HTMLElement}
  */
-export function renderCustomerNew(app) {
+export function renderCustomerNew(app, forQuote = false) {
   const customer = emptyCustomer()
   /** @type {'private' | 'business'} */
   let kind = 'private'
@@ -129,7 +133,7 @@ export function renderCustomerNew(app) {
   return el(
     'section',
     { class: 'view' },
-    bar(app, 'Neuer Kunde', routeHash({ area: 'baustelle', screen: 'start', params: {} })),
+    bar(app, 'Neuer Kunde', routeHash({ area: 'baustelle', screen: forQuote ? 'angebot-neu' : 'start', params: {} })),
     el('p', { class: 'b-q' }, 'Wer ist der Kunde?'),
     kindGroup,
     name.node,
@@ -147,6 +151,11 @@ export function renderCustomerNew(app) {
           return false
         }
         const record = { ...customer, kind, name: name.field.value.trim(), street: street.field.value.trim(), zip: zip.field.value.trim(), city: city.field.value.trim() }
+        if (forQuote) {
+          await app.save([{ store: 'customers', op: 'put', record }], { redraw: false })
+          await startQuote(app, record.id)
+          return
+        }
         const invoice = newOpenInvoice(record.id)
         await app.save([{ store: 'customers', op: 'put', record }, { store: 'invoices', op: 'put', record: invoice }])
         location.hash = routeHash({ area: 'baustelle', screen: 'rechnung', params: { id: invoice.id } })

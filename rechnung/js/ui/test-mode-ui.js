@@ -3,10 +3,10 @@
  * oben mit „Zurücksetzen“ und „Beenden“. Siehe `../test-mode.js`.
  */
 
-import { seedChanges, seedData } from '../demo-data.js'
+import { seedChanges, seedData, seedQuotes } from '../demo-data.js'
 import { withTestMode } from '../test-mode.js'
 import { el, openSheet } from './dom.js'
-import { buildPdfRecord } from './issue.js'
+import { buildPdfRecord, buildQuotePdf } from './issue.js'
 
 /** @typedef {import('./app-state.js').AppState} AppState */
 
@@ -16,11 +16,18 @@ import { buildPdfRecord } from './issue.js'
  * @param {string} deviceId
  */
 export async function seedTestData(app, deviceId) {
-  const changes = await seedChanges(seedData(), async (invoice, original) => {
+  const data = seedData()
+  const changes = await seedChanges(data, async (invoice, original) => {
     const { bytes, ...record } = await buildPdfRecord(invoice, original)
     void bytes
     return record
   }, deviceId)
+  for (const quote of seedQuotes(data)) {
+    if (quote.status === 'draft') { changes.push({ store: 'quotes', op: 'put', record: quote }); continue }
+    const { bytes, ...pdf } = await buildQuotePdf(quote)
+    void bytes
+    changes.push({ store: 'quotes', op: 'put', record: { ...quote, pdfId: pdf.id } }, { store: 'pdfs', op: 'put', record: pdf })
+  }
   await app.repo.apply(changes)
   await app.reload()
 }

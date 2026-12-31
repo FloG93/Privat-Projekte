@@ -9,6 +9,7 @@ import { addDays, formatMoney, isValidDate, moneyInput, parseMoney, todayISO } f
 import { changePosition, quantityStep, roundQuantity } from '../../model.js'
 import { compact, el, once, openSheet } from '../dom.js'
 import { amountField } from './common.js'
+import { draftDoc } from './draft-doc.js'
 import { positionDetail } from './invoice.js'
 
 /** @typedef {import('../app-state.js').AppState} AppState */
@@ -17,7 +18,7 @@ import { positionDetail } from './invoice.js'
 
 /**
  * @param {AppState} app
- * @param {Invoice} invoice
+ * @param {Invoice | import('../../quote.js').Quote} invoice offene Rechnung oder Angebots-Entwurf
  * @param {Position} position
  */
 export function openPositionEdit(app, invoice, position) {
@@ -25,19 +26,23 @@ export function openPositionEdit(app, invoice, position) {
   const partner = invoice.positions.find((q) => q.pairedWith === p.id) ?? null
   const body = el('div', { class: 'stack' })
   let confirming = false
+  const isQuote = draftDoc(app, invoice.id)?.isQuote ?? false
   const today = todayISO()
 
   const save = async () => {
-    const current = app.data.invoices.find((i) => i.id === invoice.id)
-    if (!current || current.status !== 'open') return close()
-    await app.save([{ store: 'invoices', op: 'put', record: { ...current, positions: changePosition(current.positions, { ...p, text: p.text.trim() }) } }])
+    const current = draftDoc(app, invoice.id)
+    if (!current) return close()
+    // Wer die Position ansieht und „Fertig“ tippt, bestätigt damit Menge und Tag aus dem Angebot.
+    const { planned: _planned, ...confirmed } = p
+    void _planned
+    await app.save([{ store: current.store, op: 'put', record: { ...current.record, positions: changePosition(current.record.positions, { ...confirmed, text: p.text.trim() }) } }])
     close()
   }
   const remove = async () => {
-    const current = app.data.invoices.find((i) => i.id === invoice.id)
-    if (!current || current.status !== 'open') return close()
+    const current = draftDoc(app, invoice.id)
+    if (!current) return close()
     const gone = new Set([p.id, ...(partner ? [partner.id] : [])])
-    await app.save([{ store: 'invoices', op: 'put', record: { ...current, positions: current.positions.filter((q) => !gone.has(q.id)) } }])
+    await app.save([{ store: current.store, op: 'put', record: { ...current.record, positions: current.record.positions.filter((q) => !gone.has(q.id)) } }])
     close()
   }
 
@@ -103,9 +108,9 @@ export function openPositionEdit(app, invoice, position) {
     p.helper ? helpers : null,
     amount.node,
     el('label', { class: 'field' }, el('span', { class: 'field-label' }, `Preis netto je ${p.unit} (€)`), price),
-    el('span', { class: 'b-label' }, 'Wann?'),
-    days,
-    date,
+    isQuote ? null : el('span', { class: 'b-label' }, 'Wann?'),
+    isQuote ? null : days,
+    isQuote ? null : date,
     summary,
     error,
     saveButton,

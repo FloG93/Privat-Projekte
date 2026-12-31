@@ -8,7 +8,7 @@
 
 import { formatDate, formatMoney, parseNum, todayISO } from '../../format.js'
 import { emptyCustomer } from '../../model.js'
-import { canDeleteCustomer, customerExtract, purgeChanges, retentionEnds } from '../../privacy.js'
+import { canDeleteCustomer, customerExtract, purgeChanges, quoteChanges, retentionEnds } from '../../privacy.js'
 import { KIND_LABELS, catalogForm, newCatalogEntry } from '../baustelle/master-sheet.js'
 import { compact, el, once, openSheet } from '../dom.js'
 import { debounce, textField } from '../form-fields.js'
@@ -26,7 +26,7 @@ import { officeTabs } from './common.js'
  * @param {Customer} customer
  */
 function extractSheet(app, customer) {
-  const text = customerExtract(customer, app.data.invoices)
+  const text = customerExtract(customer, app.data.invoices, app.data.quotes)
   openSheet(el('div', { class: 'stack' },
     el('h2', {}, 'Datenauszug'),
     el('pre', { class: 'extract' }, text),
@@ -42,14 +42,14 @@ function confirmPurge(app, customer) {
   const count = app.data.invoices.filter((i) => i.customerId === customer.id && i.status === 'issued').length
   const close = openSheet(el('div', { class: 'stack' },
     el('h2', {}, `„${customer.name}“ endgültig löschen?`),
-    el('p', {}, `Entfernt den Kunden mit ${count} ${count === 1 ? 'Rechnung' : 'Rechnungen'}, Zahlungen, Erinnerungen und PDFs – auch aus den Zwischenständen. Das lässt sich nicht rückgängig machen.`),
+    el('p', {}, `Entfernt den Kunden mit ${count} ${count === 1 ? 'Rechnung' : 'Rechnungen'}, Zahlungen, Erinnerungen, Angeboten und PDFs – auch aus den Zwischenständen. Das lässt sich nicht rückgängig machen.`),
     el('p', { class: 'muted' }, 'Sicherungsdateien und abgelegte PDFs außerhalb der App (Drive, NAS, USB-Stick) musst du selbst löschen.'),
     el('button', {
       class: 'btn danger',
       type: 'button',
       onclick: once(async () => {
         const pdfs = await app.repo.all('pdfs')
-        await app.save(purgeChanges(customer, app.data.invoices, app.data.payments, app.data.reminders, pdfs, todayISO()), { purge: true })
+        await app.save(purgeChanges(customer, app.data.invoices, app.data.payments, app.data.reminders, pdfs, todayISO(), app.data.quotes), { purge: true })
         close()
       }),
     }, 'Endgültig löschen'),
@@ -98,9 +98,9 @@ function customersTab(app) {
                 }
                 const opens = app.data.invoices.filter((i) => i.customerId === customer.id && i.status === 'open')
                 confirm.replaceChildren(el('div', { class: 'card error stack' },
-                  el('span', {}, `Kunde „${customer.name || 'Neuer Kunde'}“ löschen?${opens.length > 0 ? ` Seine ${opens.length} offene(n) Rechnung(en) werden mitgelöscht.` : ''}`),
+                  el('span', {}, `Kunde „${customer.name || 'Neuer Kunde'}“ löschen?${opens.length > 0 ? ` Seine ${opens.length} offene(n) Rechnung(en) werden mitgelöscht.` : ''}${app.data.quotes.some((q) => q.customerId === customer.id) ? ' Angebote an ihn auch.' : ''}`),
                   el('div', { class: 'row' },
-                    el('button', { class: 'btn small danger', type: 'button', onclick: () => app.save([{ store: 'customers', op: 'delete', id: customer.id }, ...opens.map((i) => ({ store: /** @type {const} */ ('invoices'), op: /** @type {const} */ ('delete'), id: i.id }))], { forget: true }) }, 'Löschen'),
+                    el('button', { class: 'btn small danger', type: 'button', onclick: () => app.save([{ store: 'customers', op: 'delete', id: customer.id }, ...quoteChanges(customer.id, app.data.quotes), ...opens.map((i) => ({ store: /** @type {const} */ ('invoices'), op: /** @type {const} */ ('delete'), id: i.id }))], { forget: true }) }, 'Löschen'),
                     el('button', { class: 'btn small', type: 'button', onclick: () => confirm.replaceChildren() }, 'Abbrechen'))))
               },
             }, 'Löschen')
