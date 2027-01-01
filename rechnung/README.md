@@ -86,6 +86,9 @@ es genau dort weiter.
   „Sicherung prüfen“, ohne etwas zu verändern. Beim Einspielen einer älteren
   Sicherung bleiben danach erstellte Rechnungen samt PDF erhalten; eine
   fremde Sicherung mit denselben Rechnungsnummern wird abgewiesen.
+- **NAS-Ablage** (Einstellungen → NAS-Ablage): sichert von selbst und
+  verschlüsselt auf ein eigenes NAS oder einen eigenen Server. Anleitung und
+  Container: [`rechnung-ablage/`](../rechnung-ablage/README.md).
 - **Ablage** (Büro → Sicherung, Ebene 1): Jede erstellte Rechnung wird einmal
   über das Teilen-Menü außerhalb des Handys gespeichert (Google Drive o. Ä.) –
   auf dem Fertig-Bildschirm („Im Archiv ablegen“), je Karte oder gesammelt
@@ -119,6 +122,7 @@ js/model.js          Datenmodell, Helferzeilen, Nummern, Erstellen, Storno
 js/repo.js           IndexedDB mit Änderungsprotokoll (und Speicher-Variante)
 js/migrate.js        Übernahme der ersten Fassung
 js/pdf-model.js      Inhalt des PDFs (getestet), js/pdf.js zeichnet
+js/nas.js            Automatische Sicherung aufs eigene NAS
 js/crypto.js, backup.js   Verschlüsselte Sicherung, Prüfen, Zwischenstände
 js/stats.js, privacy.js   Statistik, Sperren/Löschfristen/Datenauszug
 js/ui/               Oberfläche: baustelle/ (Führungsmodus), buero/

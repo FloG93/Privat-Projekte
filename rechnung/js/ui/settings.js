@@ -16,6 +16,7 @@ import { chips } from './baustelle/master-sheet.js'
 import { compact, el, haptic, openSheet } from './dom.js'
 import { debounce, textField } from './form-fields.js'
 import { icon } from './icons.js'
+import { nasBox } from './nas-ui.js'
 import { isInstalled, isIos } from './install-hint.js'
 import { routeHash } from './router.js'
 import { isTestMode } from '../test-mode.js'
@@ -24,7 +25,7 @@ import { confirmReset, enterTestModeHref, leaveTestModeHref } from './test-mode-
 /** @typedef {import('./app-state.js').AppState} AppState */
 /** @typedef {import('./router.js').Route} Route */
 /** @typedef {import('../model.js').Company} Company */
-/** @typedef {'firma' | 'rechnung' | 'texte' | 'darstellung' | 'daten' | 'info'} Section */
+/** @typedef {'firma' | 'rechnung' | 'texte' | 'darstellung' | 'daten' | 'nas' | 'info'} Section */
 
 /** @type {readonly [Section, string, string][]} Kennung, Titel, Kurzbeschreibung */
 export const SECTIONS = [
@@ -33,6 +34,7 @@ export const SECTIONS = [
   ['texte', 'Texte', 'auf der Rechnung, beim Teilen, Erinnerung'],
   ['darstellung', 'Darstellung', 'Begrüßung, Hell, Dunkel, Vibrieren'],
   ['daten', 'Daten und Sicherung', 'Sicherung, Speicher, Installation'],
+  ['nas', 'NAS-Ablage', 'sichert von selbst auf dein eigenes NAS'],
   ['info', 'Über die App', 'Version, Updates, Testmodus, Lizenzen'],
 ]
 
@@ -348,6 +350,7 @@ export function settingsBody(app, opts = {}) {
         : isIos()
           ? 'Tipp: Über Teilen → „Zum Home-Bildschirm“ installieren. Sonst löscht Safari die Daten nach 7 Tagen ohne Nutzung.'
           : 'Tipp: Im Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ – dann startet sie wie eine App und läuft ohne Netz.')),
+    group('nas', nasBox(app)),
     group('info',
       el('p', {}, 'Version ', version),
       startProblemsBox(),

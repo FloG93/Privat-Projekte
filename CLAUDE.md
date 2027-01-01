@@ -168,6 +168,14 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
   Hintergrund) – ein gescheiterter Zwischenstand ist kein „nicht gespeichert“.
 - Sicherungen nur verschlüsselt (`crypto.js`, PBKDF2 600 000 + AES-GCM).
   Kunden mit Rechnungen nur sperren, löschen erst nach 8 Jahren (`privacy.js`).
+- **NAS-Ablage** (`js/nas.js`, `ui/nas-ui.js`, Server in `rechnung-ablage/`):
+  sichert verschlüsselt auf den eigenen Server des Nutzers. Adresse, Schlüssel
+  und Wiederherstellungscode stehen nur in `localStorage` (`rechnung.nas`),
+  nie in Datenbank, Protokoll oder Sicherung. PDFs gehen einzeln und einmal,
+  der Rest als „Stand“. Ein Stand muss auf dem letzten aufbauen (`X-Basis`),
+  sonst Rückfrage statt Überschreiben. Neue Speicher in `SNAPSHOT_STORES`
+  gehen von selbst mit. Der Server hat absichtlich kein Löschen. Format der
+  Dateien nicht ändern, ohne alte weiter lesen zu können.
 - Service Worker: Präfix `pp-rechnung-`. **Bei jeder Dateiänderung die
   `CACHE`-Version in `rechnung/sw.js` hochzählen** und neue Dateien in
   `ASSETS` eintragen (`tests/sw.test.mjs` prüft das, auch Schriften).

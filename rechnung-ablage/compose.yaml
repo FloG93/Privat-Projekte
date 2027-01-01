@@ -1,0 +1,21 @@
+# Rechnung-Ablage – Anleitung: README.md in diesem Ordner.
+services:
+  rechnung-ablage:
+    image: ghcr.io/flog93/rechnung-ablage:latest
+    container_name: rechnung-ablage
+    restart: unless-stopped
+    pull_policy: always
+    ports:
+      - "8787:8787"
+    volumes:
+      # Links der Ordner auf dem NAS. Er muss vorher angelegt sein.
+      - ./daten:/data
+    environment:
+      # Leer: Beim ersten Start entsteht ein Schlüssel (steht im Protokoll und in daten/zugang.txt).
+      # Oder einen eigenen eintragen, mindestens 16 Zeichen.
+      ZUGANGSSCHLUESSEL: ""
+    # Der Container darf nur seinen Ordner beschreiben, sonst nichts.
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]

@@ -22,7 +22,7 @@ import { slimLogEntry } from './repo.js'
 /** @type {ExportStore[]} */
 const EXPORT_STORES = ['settings', 'customers', 'catalog', 'invoices', 'payments', 'reminders', 'pdfs', 'log']
 /** Was ein Zwischenstand enthält: alles, was man versehentlich ändern kann. */
-const SNAPSHOT_STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'payments', 'reminders'])
+export const SNAPSHOT_STORES = /** @type {const} */ (['settings', 'customers', 'catalog', 'invoices', 'payments', 'reminders'])
 const KEEP_SNAPSHOTS = 30
 const NOT_A_BACKUP = 'Das ist keine Sicherung dieser App.'
 
