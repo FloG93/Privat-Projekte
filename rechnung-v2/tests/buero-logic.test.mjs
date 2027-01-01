@@ -24,11 +24,14 @@ describe('Gemeinsame Ablage: Demodaten', () => {
   })
   it('Filter und Jahr', async () => {
     const { data } = await freshApp()
-    const y = yearsOf(data, today)[0] ?? 0
-    assert.ok(listRows(data, { filter: 'all', year: y }, today).length >= 5)
-    assert.ok(listRows(data, { filter: 'open', year: y }, today).every((r) => r.state === 'open'))
-    assert.ok(listRows(data, { filter: 'unpaid', year: y }, today).every((r) => r.state === 'issued' || r.state === 'overdue'))
-    assert.ok(listRows(data, { filter: 'paid', year: y }, today).every((r) => r.state === 'paid'))
+    // Die Demodaten reichen 300 Tage zurück: Im Januar liegen die meisten im Vorjahr.
+    const years = yearsOf(data, today)
+    assert.equal(years[0], Number(today.slice(0, 4)))
+    const rows = (/** @type {'all' | 'open' | 'unpaid' | 'paid'} */ filter) => years.flatMap((year) => listRows(data, { filter, year }, today))
+    assert.equal(rows('all').length, data.invoices.length)
+    assert.ok(rows('open').length > 0 && rows('open').every((r) => r.state === 'open'))
+    assert.ok(rows('unpaid').length > 0 && rows('unpaid').every((r) => r.state === 'issued' || r.state === 'overdue'))
+    assert.ok(rows('paid').length > 0 && rows('paid').every((r) => r.state === 'paid'))
   })
 })
 
