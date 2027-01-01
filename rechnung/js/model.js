@@ -43,6 +43,8 @@ import { needsSplit, taxModeAt } from './taxmode.js'
  * @property {boolean} giroCode GiroCode (QR-Code zum Bezahlen) auf Rechnungen
  * @property {string} shareText Begleittext beim Teilen einer Rechnung (Platzhalter siehe share-text.js)
  * @property {string} reminderText Text der Zahlungserinnerung
+ * @property {string} quoteIntro Satz über der Tabelle im Angebot
+ * @property {string} quoteShareText Begleittext beim Teilen eines Angebots (Platzhalter siehe quote.js)
  */
 
 /**
@@ -87,6 +89,7 @@ import { needsSplit, taxModeAt } from './taxmode.js'
  * @property {string | null} catalogId
  * @property {{ count: 1 | 2 | 3, hoursEach: number } | null} helper
  * @property {string | null} pairedWith bei Helferzeilen: Kennung der eigenen Zeile
+ * @property {boolean} [planned] aus einem Angebot übernommen, Menge und Tag noch nicht bestätigt
  */
 
 /**
@@ -105,6 +108,7 @@ import { needsSplit, taxModeAt } from './taxmode.js'
  * @property {Totals | null} totals
  * @property {string | null} cancels bei Stornorechnungen: Kennung des Originals
  * @property {boolean} legacy aus der ersten Fassung übernommen
+ * @property {string} [quoteId] Angebot, aus dem die Rechnung entstanden ist
  * @property {string | null} pdfId archiviertes PDF
  */
 
@@ -135,6 +139,8 @@ export const DEFAULT_COMPANY = Object.freeze({
   show35a: true,
   helperRateCents: 0,
   giroCode: true,
+  quoteIntro: 'Vielen Dank für Ihre Anfrage. Ich biete Ihnen an:',
+  quoteShareText: 'Guten Tag,\n\nwie besprochen anbei: {art} {nummer} über {betrag}, gültig bis {gueltig}. Bei Fragen melden Sie sich gern.\n\nViele Grüße\n{firma}',
   shareText: 'Guten Tag,\n\nanbei erhalten Sie die Rechnung {nummer} über {betrag}, zahlbar bis {faellig}.\n\nViele Grüße\n{firma}',
   reminderText: 'Guten Tag,\n\nsicher ist es Ihnen im Alltag entgangen: Die Rechnung {nummer} vom {datum} war am {faellig} fällig. Offen sind noch {offen}. Bitte überweisen Sie den Betrag in den nächsten Tagen, die Rechnung hängt noch einmal an.\n\nFalls sich Ihre Zahlung mit dieser Nachricht überschnitten hat, betrachten Sie sie bitte als gegenstandslos.\n\nViele Grüße\n{firma}',
 })
@@ -457,6 +463,8 @@ export function validateIssue(invoice, ctx) {
     if (p.text.trim() === '') errors.push(`Position ${index + 1}: Die Beschreibung fehlt.`)
     if (!(p.quantity > 0)) errors.push(`Position ${index + 1}: Die Menge fehlt.`)
   })
+  const planned = invoice.positions.filter((p) => p.planned).length
+  if (planned > 0) errors.push(`${planned === 1 ? 'Eine Position' : `${planned} Positionen`} aus dem Angebot sind noch nicht bestätigt: Menge und Tag prüfen.`.replace('Eine Position aus dem Angebot sind', 'Eine Position aus dem Angebot ist'))
   if (!isValidDate(issueDate)) errors.push('Das Rechnungsdatum ist kein gültiges Datum.')
   const range = serviceRange(invoice.positions)
   if (range.to !== '' && isValidDate(issueDate) && issueDate < range.to) {

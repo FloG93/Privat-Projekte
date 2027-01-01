@@ -85,7 +85,7 @@ export function dayLabel(dateISO, today = todayISO()) {
 /**
  * Besteuerungsart, die für diese offene Rechnung gelten würde.
  * @param {AppState} app
- * @param {Invoice} invoice
+ * @param {Pick<Invoice, 'positions'>} invoice
  */
 export function modeFor(app, invoice) {
   return taxModeAt(app.data.company.taxPeriods, serviceRange(invoice.positions).to || todayISO())
@@ -102,13 +102,13 @@ export function grossOf(netCents, rate, mode) {
 }
 
 /**
- * Summenblock einer offenen Rechnung.
+ * Summenblock einer offenen Rechnung oder eines Angebots.
  * @param {AppState} app
- * @param {Invoice} invoice
+ * @param {Pick<Invoice, 'positions'>} invoice
+ * @param {import('../../taxmode.js').TaxMode} [mode]
  * @returns {HTMLElement}
  */
-export function totalsBlock(app, invoice) {
-  const mode = modeFor(app, invoice)
+export function totalsBlock(app, invoice, mode = modeFor(app, invoice)) {
   const t = invoiceTotals(invoice.positions, mode)
   const lines = mode === 'regular'
     ? [

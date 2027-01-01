@@ -69,6 +69,20 @@ es genau dort weiter.
 - Das ist keine Steuerberatung; welcher Satz für welche Leistung gilt, klärt
   im Zweifel die Steuerberatung.
 
+## Angebote
+
+Startseite → **Neues Angebot**: Kunde wählen, Positionen wie bei einer Rechnung
+erfassen (ohne Datum), dann **Kostenvoranschlag** (unverbindliche Schätzung,
+Vorgabe) oder **Festpreis** und „Gültig bis“ wählen. „Fertigstellen“ vergibt eine
+eigene Nummer (`A-2027-001`) und erstellt das PDF. Danach bleibt es unverändert;
+„Kopieren und ändern“ macht ein neues daraus.
+
+- **Zugesagt** legt eine offene Rechnung mit allen Positionen an. Sie zählen als
+  geplant, bis Menge und Tag bestätigt sind; vorher lässt sich die Rechnung nicht
+  erstellen. Darüber steht der Vergleich mit dem Angebot, ab 10 % mehr mit Hinweis.
+- Drei Tage vor Ablauf erscheint das Angebot auf der Startseite unter „Nachfassen“.
+- Umsatz, Steuer und Rechnungsnummern bleiben unberührt.
+
 ## Daten, Datenschutz und Sicherung
 
 - Alles liegt in der Browser-Datenbank dieses Geräts (IndexedDB `rechnung`),
@@ -122,6 +136,7 @@ js/model.js          Datenmodell, Helferzeilen, Nummern, Erstellen, Storno
 js/repo.js           IndexedDB mit Änderungsprotokoll (und Speicher-Variante)
 js/migrate.js        Übernahme der ersten Fassung
 js/pdf-model.js      Inhalt des PDFs (getestet), js/pdf.js zeichnet
+js/quote.js          Angebote: Regeln, Zusage, Vergleich mit der Rechnung
 js/nas.js            Automatische Sicherung aufs eigene NAS
 js/crypto.js, backup.js   Verschlüsselte Sicherung, Prüfen, Zwischenstände
 js/stats.js, privacy.js   Statistik, Sperren/Löschfristen/Datenauszug
@@ -139,5 +154,7 @@ Tests: `npm run test:rechnung` (oder `npm run check` für alles).
   Projekt). Bis dahin ist die verschlüsselte Sicherungsdatei der Weg auf ein
   anderes Gerät.
 - Keine Barzahlung/Kasse, keine Umkehr der Steuerschuld (§ 13b UStG), keine
-  E-Rechnung (XRechnung/ZUGFeRD), kein Mahnwesen, keine Angebote oder
-  Abschlagsrechnungen.
+  E-Rechnung (XRechnung/ZUGFeRD), kein Mahnwesen, keine
+  Abschlagsrechnungen. Angebote ohne Widerrufsbelehrung und Unterschrift:
+  Bei Privatkunden, die zu Hause beauftragen, muss die Belehrung getrennt
+  übergeben werden.

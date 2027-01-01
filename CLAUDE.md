@@ -168,6 +168,12 @@ Plan daneben unter `plans/`. Fachlogik (`js/calc.js`, `taxmode.js`, `model.js`,
   Hintergrund) – ein gescheiterter Zwischenstand ist kein „nicht gespeichert“.
 - Sicherungen nur verschlüsselt (`crypto.js`, PBKDF2 600 000 + AES-GCM).
   Kunden mit Rechnungen nur sperren, löschen erst nach 8 Jahren (`privacy.js`).
+- **Angebote** (`js/quote.js`, `ui/baustelle/quotes.js`): eigener Speicher
+  `quotes`, eigene Nummern, nie in Statistik oder Rechnungsnummern. Positionen
+  erfassen Rechnung und Angebot über dieselben Schritte (`draftDoc` findet das
+  Dokument an der id). Verschickte Angebote nie ändern oder zurückdrehen, nur
+  `status`/`invoiceId`. Positionen aus einer Zusage tragen `planned`, bis Menge
+  und Tag bestätigt sind; `validateIssue` sperrt so lange.
 - **NAS-Ablage** (`js/nas.js`, `ui/nas-ui.js`, Server in `rechnung-ablage/`):
   sichert verschlüsselt auf den eigenen Server des Nutzers. Adresse, Schlüssel
   und Wiederherstellungscode stehen nur in `localStorage` (`rechnung.nas`),

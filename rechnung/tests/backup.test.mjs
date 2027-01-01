@@ -26,7 +26,7 @@ describe('Export und Prüfung', () => {
     await takeSnapshot(repo, 'test')
     const payload = await exportAll(repo)
     assert.deepEqual([payload.format, payload.version], ['rechnung-daten', 1])
-    assert.deepEqual(Object.keys(payload.stores).sort(), ['catalog', 'customers', 'invoices', 'log', 'payments', 'pdfs', 'reminders', 'settings'])
+    assert.deepEqual(Object.keys(payload.stores).sort(), ['catalog', 'customers', 'invoices', 'log', 'payments', 'pdfs', 'quotes', 'reminders', 'settings'])
     assert.equal(payload.stores.invoices?.length, 2)
   })
   it('jedes PDF steht nur einmal in der Sicherung, auch wenn das Protokoll es noch enthält', async () => {

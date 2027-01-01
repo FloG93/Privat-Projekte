@@ -146,7 +146,8 @@ export async function buildState(repo, now) {
   /** @type {Payload['stores']} */
   const stores = {}
   for (const name of SNAPSHOT_STORES) stores[name] = await repo.all(name)
-  const pdfIds = (stores.invoices ?? []).filter((i) => i.status === 'issued' && i.pdfId).map((i) => String(i.pdfId)).sort()
+  const issued = [...(stores.invoices ?? []).filter((i) => i.status === 'issued'), ...(stores.quotes ?? []).filter((q) => q.status !== 'draft')]
+  const pdfIds = issued.filter((d) => d.pdfId).map((d) => String(d.pdfId)).sort()
   return { format: 'rechnung-stand', version: 1, exportedAt: now.toISOString(), stores, pdfIds }
 }
 

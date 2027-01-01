@@ -11,6 +11,7 @@ import { taxModeAt } from '../../taxmode.js'
 import { el, haptic, once } from '../dom.js'
 import { routeHash } from '../router.js'
 import { amountField, bar, grossOf } from './common.js'
+import { draftDoc } from './draft-doc.js'
 import { KIND_LABELS, UNITS } from './master-sheet.js'
 import { clearPositionDraft, loadPositionDraft, savePositionDraft } from './position-draft.js'
 
@@ -35,31 +36,23 @@ const KINDS = /** @type {const} */ ([
 const hash = (id, screen, extra = {}) => routeHash({ area: 'baustelle', screen, params: { id, ...extra } })
 
 /**
- * @param {AppState} app
- * @param {string} id
- */
-function openInvoice(app, id) {
-  return app.data.invoices.find((i) => i.id === id && i.status === 'open') ?? null
-}
-
-/**
- * Fehlt die Rechnung, gibt es nichts zu erfassen.
+ * Fehlt die Rechnung oder der Entwurf, gibt es nichts zu erfassen.
  * @param {AppState} app
  */
 function missing(app) {
-  return el('section', { class: 'view' }, bar(app, 'Position', routeHash({ area: 'baustelle', screen: 'start', params: {} })), el('p', {}, 'Diese offene Rechnung gibt es nicht mehr.'))
+  return el('section', { class: 'view' }, bar(app, 'Position', routeHash({ area: 'baustelle', screen: 'start', params: {} })), el('p', {}, 'Das gibt es nicht mehr.'))
 }
 
 /** @param {AppState} app @param {Route} route */
 export function renderKind(app, route) {
   const id = route.params['id'] ?? ''
-  const invoice = openInvoice(app, id)
-  if (!invoice) return missing(app)
-  const customer = app.data.customers.find((c) => c.id === invoice.customerId)
+  const doc = draftDoc(app, id)
+  if (!doc) return missing(app)
+  const customer = app.data.customers.find((c) => c.id === doc.record.customerId)
   return el(
     'section',
     { class: 'view' },
-    bar(app, customer?.name ?? 'Position', hash(id, 'rechnung')),
+    bar(app, customer?.name ?? 'Position', doc.home),
     el('p', { class: 'b-q' }, 'Was möchtest du erfassen?'),
     el('div', { class: 'b-tiles two' }, ...KINDS.map(([kind, icon, hint]) =>
       el('a', { class: 'b-tile', href: hash(id, 'auswahl', { kind }), style: 'text-decoration:none;min-height:calc(var(--tile) + 1rem)' },
@@ -71,7 +64,7 @@ export function renderKind(app, route) {
 export function renderPick(app, route) {
   const id = route.params['id'] ?? ''
   const kind = /** @type {PositionKind} */ (route.params['kind'])
-  if (!openInvoice(app, id) || !Object.hasOwn(KIND_LABELS, kind)) return missing(app)
+  if (!draftDoc(app, id) || !Object.hasOwn(KIND_LABELS, kind)) return missing(app)
   const mode = taxModeAt(app.data.company.taxPeriods, todayISO())
   const entries = byUsage(app.data.catalog.filter((e) => e.kind === kind), app.data.invoices, todayISO())
   return el(
@@ -104,7 +97,7 @@ export function renderPick(app, route) {
 export function renderFree(app, route) {
   const id = route.params['id'] ?? ''
   const kind = /** @type {PositionKind} */ (route.params['kind'])
-  if (!openInvoice(app, id) || !Object.hasOwn(KIND_LABELS, kind)) return missing(app)
+  if (!draftDoc(app, id) || !Object.hasOwn(KIND_LABELS, kind)) return missing(app)
   const defaults = defaultsForKind(kind)
   let unit = defaults.unit
   const text = el('input', { type: 'text', autocomplete: 'off' })
@@ -156,11 +149,11 @@ async function savePositions(app, draft, withHelper) {
   // sie zur Rechnung wechselt – ein zweiter Tipp darf die Position nicht
   // ein zweites Mal anhängen. Der Entwurf ist nach dem Speichern gelöscht.
   if (positionSaving || !loadPositionDraft(draft.invoiceId)) return
-  const invoice = openInvoice(app, draft.invoiceId)
-  if (!invoice) return
+  const doc = draftDoc(app, draft.invoiceId)
+  if (!doc) return
   positionSaving = true
   try {
-    await savePositionsNow(app, draft, withHelper, invoice)
+    await savePositionsNow(app, draft, withHelper, doc)
   } finally {
     positionSaving = false
   }
@@ -173,22 +166,22 @@ let positionSaving = false
  * @param {AppState} app
  * @param {PositionDraft} draft
  * @param {boolean} withHelper
- * @param {import('../../model.js').Invoice} invoice
+ * @param {import('./draft-doc.js').DraftDoc} doc
  */
-async function savePositionsNow(app, draft, withHelper, invoice) {
+async function savePositionsNow(app, draft, withHelper, doc) {
   const own = positionFromEntry(draft.entry, draft.quantity, draft.date)
   const catalogEntry = app.data.catalog.find((e) => e.id === draft.entry.id) ?? null
   const added = withHelper ? [own, helperPosition(own, draft.helperCount, draft.helperHours, helperRate(catalogEntry, app.data.company))] : [own]
   /** @type {import('../../repo.js').Change[]} */
-  const changes = [{ store: 'invoices', op: 'put', record: { ...invoice, positions: [...invoice.positions, ...added] } }]
+  const changes = [{ store: doc.store, op: 'put', record: { ...doc.record, positions: [...doc.record.positions, ...added] } }]
   if (draft.newEntry) changes.push({ store: 'catalog', op: 'put', record: draft.entry })
   await app.save(changes, { redraw: false })
   haptic(app)
   clearPositionDraft()
-  location.hash = hash(draft.invoiceId, 'rechnung')
+  location.hash = doc.home
   app.notify(`Gespeichert: ${draft.entry.text}, ${formatHours(draft.quantity)} ${draft.entry.unit}${withHelper ? ' + Helfer' : ''}`, async () => {
-    const current = openInvoice(app, draft.invoiceId)
-    if (current) await app.save([{ store: 'invoices', op: 'put', record: { ...current, positions: current.positions.filter((p) => !added.some((a) => a.id === p.id)) } }])
+    const current = draftDoc(app, draft.invoiceId)
+    if (current) await app.save([{ store: current.store, op: 'put', record: { ...current.record, positions: current.record.positions.filter((p) => !added.some((a) => a.id === p.id)) } }])
   })
 }
 
@@ -196,11 +189,12 @@ async function savePositionsNow(app, draft, withHelper, invoice) {
 export function renderAmount(app, route) {
   const id = route.params['id'] ?? ''
   const draft = loadPositionDraft(id)
-  if (!openInvoice(app, id) || !draft) {
+  if (!draftDoc(app, id) || !draft) {
     location.replace(hash(id, 'art'))
     return el('section', { class: 'view' })
   }
   const root = el('section', { class: 'view' })
+  const isQuote = draftDoc(app, id)?.isQuote ?? false
   const today = todayISO()
   const amount = amountField({ value: draft.quantity, unit: draft.entry.unit, step: quantityStep(draft.entry.unit), onChange: (n) => { draft.quantity = n; refresh() } })
   const quick = el('div', { class: 'b-chips', role: 'group', 'aria-label': 'Schnellwahl' })
@@ -234,16 +228,16 @@ export function renderAmount(app, route) {
       el('p', { class: 'b-q' }, draft.entry.unit === 'Std.' ? 'Wie lange?' : draft.entry.unit === 'psch.' ? 'Wie oft?' : 'Wie viel?'),
       amount.node,
       quick,
-      el('span', { class: 'b-label' }, 'Wann?'),
+      ...(isQuote ? [] : [el('span', { class: 'b-label' }, 'Wann?'),
       el('div', { class: 'b-chips', role: 'group', 'aria-label': 'Datum' },
         el('button', { type: 'button', 'aria-pressed': String(draft.date === today), onclick: () => { draft.date = today; draw() } }, 'Heute'),
         el('button', { type: 'button', 'aria-pressed': String(draft.date === addDays(today, -1)), onclick: () => { draft.date = addDays(today, -1); draw() } }, 'Gestern'),
-        el('button', { type: 'button', 'aria-pressed': String(other), onclick: () => { draft.date = addDays(today, -2); draw() } }, 'Anderes …')),
-      ...(other ? [dateInput] : []),
+        el('button', { type: 'button', 'aria-pressed': String(other), onclick: () => { draft.date = addDays(today, -2); draw() } }, 'Anderes …'))]),
+      ...(other && !isQuote ? [dateInput] : []),
       el('div', { class: 'b-card' }, sum),
       ...(work
         ? [el('div', { class: 'b-foot' },
-            el('p', { class: 'b-q' }, 'Hat jemand geholfen?'),
+            el('p', { class: 'b-q' }, isQuote ? 'Hilft jemand mit?' : 'Hat jemand geholfen?'),
             el('div', { class: 'b-tiles two' }, save, helped))]
         : [el('div', { class: 'b-foot' }, save)]),
     )
@@ -256,7 +250,7 @@ export function renderAmount(app, route) {
 export function renderHelper(app, route) {
   const id = route.params['id'] ?? ''
   const draft = loadPositionDraft(id)
-  if (!openInvoice(app, id) || !draft) {
+  if (!draftDoc(app, id) || !draft) {
     location.replace(hash(id, 'art'))
     return el('section', { class: 'view' })
   }

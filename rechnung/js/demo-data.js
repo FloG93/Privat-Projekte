@@ -7,6 +7,7 @@
  */
 import { DEFAULT_COMPANY, buildCancellation, helperPosition, issueInvoice, newId, newOpenInvoice, positionFromEntry } from './model.js'
 import { addDays, todayISO } from './format.js'
+import { issueQuote, newQuote } from './quote.js'
 
 /** @typedef {import('./model.js').Company} Company */
 /** @typedef {import('./model.js').Customer} Customer */
@@ -76,6 +77,24 @@ export function seedData(today = todayISO()) {
   invoices.push({ ...newOpenInvoice(k.yilmaz.id, 'Hecke Dezember'), positions: [positionFromEntry(hecke, 4, ago(1)), positionFromEntry(hecke, 3, ago(0))] })
   invoices.push({ ...newOpenInvoice(k.schulz.id), positions: [positionFromEntry(pflaster, 6, ago(2))] })
   return { company, customers: Object.values(k), catalog, invoices, payments }
+}
+
+/**
+ * Angebote zu den Testdaten: eines wartet und läuft bald ab, eines ist Entwurf.
+ * @param {SeedData} d
+ * @param {string} [today]
+ * @returns {import('./quote.js').Quote[]}
+ */
+export function seedQuotes(d, today = todayISO()) {
+  const find = (/** @type {string} */ name) => /** @type {Customer} */ (d.customers.find((c) => c.name.includes(name)))
+  const entry = (/** @type {string} */ text) => /** @type {CatalogEntry} */ (d.catalog.find((e) => e.text === text))
+  const hofmann = find('Hofmann')
+  const pflaster = positionFromEntry(entry('Pflaster verlegen'), 12, today)
+  const sent = issueQuote(
+    { ...newQuote(hofmann.id, addDays(today, -28)), title: 'Terrasse', positions: [pflaster, helperPosition(pflaster, 1, 12, 4000), positionFromEntry(entry('Pflastersand'), 3, today), positionFromEntry(entry('Anfahrt Pauschale'), 2, today)] },
+    { company: d.company, customer: hofmann, quotes: [], today: addDays(today, -28) },
+  )
+  return [sent, { ...newQuote(find('Schmidt').id, today), title: 'Hecke', positions: [positionFromEntry(entry('Heckenschnitt'), 5, today)] }]
 }
 
 /**

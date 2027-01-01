@@ -9,7 +9,8 @@ import { bytesToBase64, sha256Hex } from '../crypto.js'
 import { buildCancellation, issueInvoice } from '../model.js'
 import { renderInvoicePdf } from '../pdf.js'
 import { isTestMode } from '../test-mode.js'
-import { buildPdfModel } from '../pdf-model.js'
+import { buildPdfModel, buildQuoteModel } from '../pdf-model.js'
+import { issueQuote } from '../quote.js'
 import { loadPdfFonts } from '../pdf-fonts.js'
 import { jsPdf } from './dom.js'
 
@@ -28,6 +29,38 @@ export async function buildPdfRecord(invoice, original) {
   const doc = renderInvoicePdf(buildPdfModel(invoice, original), invoice.company, invoice.customer, jsPdf(), await loadPdfFonts(), undefined, { testMark: isTestMode() })
   const bytes = new Uint8Array(doc.output('arraybuffer'))
   return { id: `pdf-${invoice.id}`, invoiceId: invoice.id, sha256: await sha256Hex(bytes), data: bytesToBase64(bytes), bytes }
+}
+
+/** @typedef {import('../quote.js').Quote} Quote */
+
+/**
+ * PDF eines fertigen Angebots als Archiv-Datensatz.
+ * @param {Quote} quote
+ */
+export async function buildQuotePdf(quote) {
+  if (!quote.company || !quote.customer) throw new Error('Angebot ohne Kopie von Firma und Kunde.')
+  const doc = renderInvoicePdf(buildQuoteModel(quote), quote.company, quote.customer, jsPdf(), await loadPdfFonts(), undefined, { testMark: isTestMode() })
+  const bytes = new Uint8Array(doc.output('arraybuffer'))
+  return { id: `pdf-${quote.id}`, quoteId: quote.id, sha256: await sha256Hex(bytes), data: bytesToBase64(bytes), bytes }
+}
+
+/**
+ * Macht aus einem Entwurf ein fertiges Angebot mit Nummer und PDF.
+ * @param {AppState} app
+ * @param {string} quoteId
+ * @param {string} today
+ * @returns {Promise<Quote>}
+ */
+export async function issueQuoteAndArchive(app, quoteId, today) {
+  await app.reload()
+  const draft = app.data.quotes.find((q) => q.id === quoteId && q.status === 'draft')
+  if (!draft) throw new Error('Diesen Entwurf gibt es nicht mehr.')
+  const issued = issueQuote(draft, { company: app.data.company, customer: app.data.customers.find((c) => c.id === draft.customerId), quotes: app.data.quotes, today })
+  const { bytes, ...pdf } = await buildQuotePdf(issued)
+  void bytes
+  const quote = { ...issued, pdfId: pdf.id }
+  await app.save([{ store: 'quotes', op: 'put', record: quote }, { store: 'pdfs', op: 'put', record: pdf }])
+  return quote
 }
 
 /**

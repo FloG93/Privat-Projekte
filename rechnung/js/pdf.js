@@ -116,6 +116,10 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
   const setInk = (/** @type {Rgb} */ c) => doc.setTextColor(c[0], c[1], c[2])
   const setLine = (/** @type {Rgb} */ c) => doc.setDrawColor(c[0], c[1], c[2])
 
+  // Angebote haben keine Datumsspalte; der Text bekommt deren Platz.
+  const textLeft = model.isQuote ? COL_DATE : COL_TEXT
+  const textWidth = COL_TEXT + COL_TEXT_WIDTH - textLeft
+
   let y = 0
 
   const drawLetterhead = () => {
@@ -190,8 +194,8 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
     font(8, 'bold', model.isCancellation ? INK : 0)
     setInk((model.isCancellation ? HEAD_INK : ACCENT_INK))
     doc.text('Pos.', COL_POS, y)
-    doc.text('Datum', COL_DATE, y)
-    doc.text('Beschreibung', COL_TEXT, y)
+    if (!model.isQuote) doc.text('Datum', COL_DATE, y)
+    doc.text('Beschreibung', textLeft, y)
     doc.text('Menge', COL_QTY, y, { align: 'right' })
     doc.text('Einzelpreis', COL_PRICE, y, { align: 'right' })
     doc.text('USt', COL_VAT, y, { align: 'right' })
@@ -249,9 +253,10 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
   setFill((model.isCancellation ? STORNO_INK : ACCENT))
   doc.rect(LEFT, 94 + titleLines.length * 6 - 3.4, 14, 0.9, 'F')
   y = 94 + titleLines.length * 6 + 3
-  if (company.intro.trim() !== '' && !model.isCancellation) {
+  const introText = (model.intro ?? company.intro ?? '').trim()
+  if (introText !== '' && !model.isCancellation) {
     font(10)
-    const intro = doc.splitTextToSize(company.intro, RIGHT - LEFT)
+    const intro = doc.splitTextToSize(introText, RIGHT - LEFT)
     doc.text(intro, LEFT, y)
     y += intro.length * LINE + 3
   }
@@ -269,7 +274,7 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
     }
     for (const row of group.rows) {
       font(9)
-      let lines = doc.splitTextToSize(row.text, COL_TEXT_WIDTH)
+      let lines = doc.splitTextToSize(row.text, textWidth)
       let first = true
       while (lines.length > 0) {
         let room = Math.floor((CONTENT_BOTTOM - y) / LINE)
@@ -281,11 +286,11 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
         const chunk = lines.slice(0, room)
         lines = lines.slice(room)
         font(9)
-        doc.text(chunk, COL_TEXT, y)
+        doc.text(chunk, textLeft, y)
         if (first) {
           font(9, 'normal', MUTED)
           doc.text(row.pos, COL_POS, y)
-          doc.text(row.date, COL_DATE, y)
+          if (!model.isQuote) doc.text(row.date, COL_DATE, y)
           font(9)
           doc.text(fitLine(row.quantity, COL_QTY - COL_TEXT - COL_TEXT_WIDTH - 2, 9, 7), COL_QTY, y, { align: 'right' })
           // Große Beträge (ab 100.000 €) etwas kleiner, damit sie nicht in die Nachbarspalte laufen.
@@ -305,7 +310,7 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
     if (group.subtotal !== null) {
       ensure(8, true)
       font(8.5, 'normal', MUTED)
-      doc.text('Zwischensumme', COL_TEXT, y)
+      doc.text('Zwischensumme', textLeft, y)
       doc.text(group.subtotal, COL_NET, y, { align: 'right' })
       y += 6.5
     }
@@ -397,7 +402,7 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
     const columns = [
       [...nameLines, company.street, `${company.zip} ${company.city}`.trim()],
       [company.phone ? `Tel. ${company.phone}` : '', company.email],
-      [company.taxNumber ? `Steuernr. ${company.taxNumber}` : '', company.iban ? `IBAN ${formatIban(company.iban)}` : '', company.bic ? `BIC ${company.bic}` : ''],
+      [company.taxNumber ? `Steuernr. ${company.taxNumber}` : '', company.iban && !model.isQuote ? `IBAN ${formatIban(company.iban)}` : '', company.bic && !model.isQuote ? `BIC ${company.bic}` : ''],
     ]
     columns.forEach((lines, column) => {
       const [x, width] = slots[column] ?? [LEFT, 50]
@@ -419,7 +424,7 @@ export function renderInvoicePdf(model, company, customer, JsPdf, fonts, qrcodeL
     doc.setFontSize(46)
     if (faint) doc.setTextColor(200, 30, 30)
     else doc.setTextColor(245, 200, 200)
-    doc.text('TESTRECHNUNG', 105, 150, { align: 'center', angle: 35 })
+    doc.text(model.isQuote ? 'TEST-ANGEBOT' : 'TESTRECHNUNG', 105, 150, { align: 'center', angle: 35 })
     doc.setFontSize(22)
     doc.text('ungültig – nur zum Ausprobieren', 112, 168, { align: 'center', angle: 35 })
     if (faint && doc.GState) doc.setGState?.(new doc.GState({ opacity: 1 }))
